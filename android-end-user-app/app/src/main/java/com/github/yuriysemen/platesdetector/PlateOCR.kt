@@ -19,11 +19,17 @@ class PlateOCR(private val debugLogs: Boolean = false) {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
+    // close() runs on the main thread when the camera screen leaves, while the analysis thread
+    // may still be inside recognizePlate() for the last frame. Once closed, skip the call, and
+    // treat ML Kit's "detector is already closed" failure as the expected outcome, not an error.
+    @Volatile private var closed = false
+
     /**
      * Performs OCR on a bitmap (typically a cropped plate region).
      * Returns OCRResult with cleaned text and confidence, or null if no text found.
      */
     fun recognizePlate(bitmap: Bitmap): OCRResult? {
+        if (closed) return null
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val visionText = Tasks.await(recognizer.process(image))
@@ -57,7 +63,11 @@ class PlateOCR(private val debugLogs: Boolean = false) {
                 rawText = rawText
             )
         } catch (e: Exception) {
-            if (debugLogs) Log.e("PlateOCR", "OCR failed", e)
+            if (closed) {
+                if (debugLogs) Log.d("PlateOCR", "OCR skipped: recognizer closed mid-frame")
+            } else if (debugLogs) {
+                Log.e("PlateOCR", "OCR failed", e)
+            }
             null
         }
     }
@@ -127,6 +137,8 @@ class PlateOCR(private val debugLogs: Boolean = false) {
      * Releases resources. Call when done with OCR.
      */
     fun close() {
+        if (closed) return
+        closed = true
         recognizer.close()
     }
 }

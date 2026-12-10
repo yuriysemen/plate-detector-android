@@ -122,6 +122,10 @@ been removed:
   `assets/models/` by file name. The persisted `selected_model_id` key and the `isModelEnabled`
   routing flag are gone. An old `selected_model_id` value left on a device is ignored.
 - First launch no longer opens Settings to pick a model. The app goes straight to the camera.
+  Settings opens only when the user taps the gear. The "Settings open" flag is plain `remember`,
+  not saved state, so an app restored after Android killed it in the background reopens on the
+  camera, never on Settings. Defaults that apply without visiting Settings: confidence 0.5,
+  scan interval 1 s, plate auto exposure on, flashlight off.
 - The confidence threshold is still stored per model id, so a future build with a renamed model
   file starts at the default 0.5.
 - `sourceLabel()` was removed because nothing used it any more.

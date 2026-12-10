@@ -308,9 +308,11 @@ fun LivePlateDetectionScreen() {
         mutableStateOf(ModelPrefs.getPlateAutoExposure(context))
     }
 
-    // The camera opens straight away; Settings is only shown when the user opens it.
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    var stopDetectionRequested by rememberSaveable { mutableStateOf(false) }
+    // The camera opens straight away; Settings is only shown when the user taps the gear.
+    // Plain `remember` (not saveable) on purpose: if Android kills the process while Settings
+    // is open, the restored app must come back on the camera, never on Settings by itself.
+    var showSettings by remember { mutableStateOf(false) }
+    var stopDetectionRequested by remember { mutableStateOf(false) }
 
     // If no models: show error and DO NOT init any detector.
     if (models.isEmpty()) {
@@ -998,8 +1000,9 @@ private fun CameraPreviewWithAnalysis(
                         scoreThreshold = thresholdState
                     )
 
-                    // Perform OCR on detected plates
-                    if (dets.isNotEmpty()) {
+                    // Perform OCR on detected plates (skipped once the screen has left: the
+                    // recognizer is closed then and the result would be dropped anyway).
+                    if (dets.isNotEmpty() && alive.get()) {
                         dets = dets.map { detection ->
                             try {
                                 val croppedPlate = plateOCRState.cropToBounds(
