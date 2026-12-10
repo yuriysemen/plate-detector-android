@@ -31,6 +31,8 @@ data-safety obligations. See
   "Detected: N items".
 - Camera controls: pinch to zoom with the camera's zoom, which helps detect distant plates. Aim by
   moving the phone. Double-tap resets the zoom, and tap focuses. Exposure compensation and the flashlight are in Settings.
+- Auto exposure for plates (on by default): when a plate is found, the camera sets exposure on it,
+  so reflective plates at night aren't washed out.
 
 ## What it deliberately does not do
 

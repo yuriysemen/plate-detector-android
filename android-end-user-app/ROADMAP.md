@@ -20,6 +20,7 @@
 - [x] Pinch-to-zoom with camera zoom (`detectTransformGestures` → `setZoomRatio`; REQ-043) — the only zoom control (no buttons/slider); double-tap resets to 1×; zoom survives the Settings round-trip. Camera zoom (not screen magnification) so distant plates get real detail at the 640×480 analysis size and the count matches the screen. A screen zoom + drag-pan variant was tried and dropped for that reason
 - [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring
 - [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
+- [x] **Plate-aware auto exposure** (REQ-044) — on detection, AE-only `FocusMeteringAction` on the largest plate (re-metered ≤ every 1.5 s, auto-cancels 2 s after plates leave, paused 3 s after a manual tap); "Auto exposure for plates" switch in Settings → Camera, on by default, persisted
 - [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported
 - [x] Fixed analysis resolution — always 640×480 via `ResolutionSelector` (REQ-043); the earlier Default/Low/HD picker was removed from Settings
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind

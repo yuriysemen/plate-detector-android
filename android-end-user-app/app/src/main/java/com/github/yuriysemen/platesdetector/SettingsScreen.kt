@@ -51,7 +51,9 @@ fun SettingsScreen(
     exposureIndex: Int,
     onExposureIndexChange: (Int) -> Unit,
     torchEnabled: Boolean,
-    onTorchEnabledChange: (Boolean) -> Unit
+    onTorchEnabledChange: (Boolean) -> Unit,
+    plateAutoExposure: Boolean,
+    onPlateAutoExposureChange: (Boolean) -> Unit
 ) {
     // No model picker: the app only ever has its one bundled model (REQ-043).
     var currentConf by rememberSaveable { mutableFloatStateOf(confidence) }
@@ -100,7 +102,9 @@ fun SettingsScreen(
                 exposureIndex = exposureIndex,
                 onExposureIndexChange = onExposureIndexChange,
                 torchEnabled = torchEnabled,
-                onTorchEnabledChange = onTorchEnabledChange
+                onTorchEnabledChange = onTorchEnabledChange,
+                plateAutoExposure = plateAutoExposure,
+                onPlateAutoExposureChange = onPlateAutoExposureChange
             )
         }
     }
@@ -115,20 +119,30 @@ private fun CameraControlsSection(
     exposureIndex: Int,
     onExposureIndexChange: (Int) -> Unit,
     torchEnabled: Boolean,
-    onTorchEnabledChange: (Boolean) -> Unit
+    onTorchEnabledChange: (Boolean) -> Unit,
+    plateAutoExposure: Boolean,
+    onPlateAutoExposureChange: (Boolean) -> Unit
 ) {
     val caps = rememberBackCameraCapabilities() ?: return
-    val hasExposure = caps.exposureSupported && caps.exposureMaxIndex > caps.exposureMinIndex
-    if (!hasExposure && !caps.hasFlash) return
 
     Text("Camera", style = MaterialTheme.typography.titleMedium)
+
+    // Plate-aware auto exposure (REQ-044)
+    SettingSwitchRow(
+        title = "Auto exposure for plates",
+        subtitle = "Sets exposure on a detected plate so its number stays readable " +
+            "(e.g. bright reflective plates at night)",
+        checked = plateAutoExposure,
+        onCheckedChange = onPlateAutoExposureChange
+    )
 
     // Exposure compensation
     if (caps.exposureSupported && caps.exposureMaxIndex > caps.exposureMinIndex) {
         val index = exposureIndex.coerceIn(caps.exposureMinIndex, caps.exposureMaxIndex)
         val ev = index * caps.exposureStep
         Text(
-            "Exposure: EV ${if (ev >= 0f) "+" else ""}${"%.1f".format(Locale.ROOT, ev)}",
+            (if (plateAutoExposure) "Exposure adjustment: EV " else "Exposure: EV ") +
+                "${if (ev >= 0f) "+" else ""}${"%.1f".format(Locale.ROOT, ev)}",
             style = MaterialTheme.typography.bodyMedium
         )
         Slider(
@@ -141,20 +155,32 @@ private fun CameraControlsSection(
 
     // Torch
     if (caps.hasFlash) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onTorchEnabledChange(!torchEnabled) },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Flashlight", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    "On while detecting; turns off when the app is in the background",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Switch(checked = torchEnabled, onCheckedChange = onTorchEnabledChange)
+        SettingSwitchRow(
+            title = "Flashlight",
+            subtitle = "On while detecting; turns off when the app is in the background",
+            checked = torchEnabled,
+            onCheckedChange = onTorchEnabledChange
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

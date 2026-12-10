@@ -77,7 +77,7 @@ is ever used in this app. `PlateDetector.isValidModel()` validates a candidate's
 before it's offered as selectable — see `CLAUDE.md` for why.
 
 `ModelPrefs` (SharedPreferences) persists the per-model confidence threshold (keyed by model id),
-the show-labels flag, and the scan interval in ms. There's no selected-model key and no
+the show-labels flag, the scan interval in ms, and the plate-auto-exposure toggle. There's no selected-model key and no
 analysis-resolution key any more. `selected_model_id` / `analysis_resolution` values left by an
 older install are simply ignored.
 
@@ -147,6 +147,24 @@ account/upload section.
   - **Flashlight** — `Switch`; shown only when `hasFlashUnit()`. The torch is lit as
     `torchEnabled && detectionEnabled`, so it's off in the background and while Settings is open,
     but the user's choice is kept and the torch relights when detection resumes.
+  - **Auto exposure for plates** (REQ-044) — a `Switch`, on by default and persisted as
+    `plate_auto_exposure`. It's shown first in the section. While it's on, the EV slider's label
+    reads "Exposure adjustment".
+- **Plate-aware auto exposure** ([REQ-044](../requirements/REQ-044-done-end-user-app-plate-auto-exposure.md)) —
+  this runs in `onResult`. When a frame has detections, `plateMeteringTarget()` takes the centre of
+  the **largest** detection and maps it through the fit-center transform into preview-view
+  coordinates. The view size comes from the overlay's `onSizeChanged`. `meterExposureOn()` then
+  sends `FocusMeteringAction(point, FLAG_AE)` with a 2 s auto-cancel. It's AE only: refocusing
+  every 1.5 s would make the image hunt. The action is skipped if `isFocusMeteringSupported()` is
+  false.
+  - It's rate-limited to one request per 1.5 s while plates stay in view
+    (`PLATE_METER_INTERVAL_MS`). About 2 s after the last plate is gone, the auto-cancel returns the
+    camera to whole-scene metering.
+  - It pauses for 3 s after a manual tap-to-focus (`MANUAL_TAP_GRACE_MS`, `lastManualTapAt`), so
+    it doesn't override the user's tap.
+  - EV compensation still applies on top of the metering.
+  - Verified on device: CameraX logs `updating 3A regions only` with `Result3A(status=0)` about
+    every 1.7 s. The target mapping is unit-tested in `PlateMeteringTargetTest`.
 - **Analysis resolution** — fixed at 640×480 (`ANALYSIS_SIZE`, the former "Low" option). It's
   applied through `ImageAnalysis.Builder` with a `ResolutionSelector` + `ResolutionStrategy`
   (`FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER`). It isn't user-configurable: the `AnalysisResolution`
@@ -174,4 +192,4 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 | `CoordFormat` | `ModelTypes.kt` | `XYXY_SCORE_CLASS` or `YXYX_SCORE_CLASS` — how model output columns map |
 | `OCRResult` | `PlateOCR.kt` | Cleaned plate text + confidence estimate |
 | `CameraCapabilities` | `CameraCapabilities.kt` | Back camera EV range/step and flash presence — drives the Settings camera section (hidden if it has neither) |
-| `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000) |
+| `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000), `plate_auto_exposure` (default true) |

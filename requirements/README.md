@@ -49,3 +49,4 @@ mirrors the `status:` field in the doc's own frontmatter — `draft` (proposed, 
 | [041](REQ-041-done-reviewing-app-scope-and-deployment.md) | done | android-training-data-reviewing-app — Purpose, Scope, and Deployment |
 | [042](REQ-042-done-collection-frame-size-restriction.md) | done | Collection App — Restrict Captured Frames to 640×480 and 1280×720 |
 | [043](REQ-043-done-end-user-app-minimal-camera-overlay.md) | done | End-User App — Minimal Camera Overlay, Detecting Indicator, Camera Controls in Settings, No Model or Resolution Picker |
+| [044](REQ-044-done-end-user-app-plate-auto-exposure.md) | done | End-User App — Plate-Aware Auto Exposure |
