@@ -662,6 +662,14 @@ private fun LiveDetectionUi(
                             detectTapGestures(
                                 onDoubleTap = { onZoomRatioChange(1f) }
                             ) { offset ->
+                                // The preview is fit-centred: a tap on the black bars around
+                                // the picture has nothing to focus on (CameraX drops such
+                                // points), so ignore it — no ring, no plate-AE pause.
+                                if (!isInsideDisplayedFrame(
+                                        offset, lastFrameW, lastFrameH,
+                                        size.width.toFloat(), size.height.toFloat()
+                                    )
+                                ) return@detectTapGestures
                                 val cam = camera ?: return@detectTapGestures
                                 val factory = meteringPointFactory ?: return@detectTapGestures
                                 val point = factory.createPoint(offset.x, offset.y)
@@ -855,6 +863,25 @@ internal fun plateMeteringTarget(
     val cx = (largest.leftPx + largest.rightPx) / 2f
     val cy = (largest.topPx + largest.bottomPx) / 2f
     return Offset(offX + cx * scale, offY + cy * scale)
+}
+
+/**
+ * Whether [point] (view px) lies on the camera picture rather than on the black bars around it,
+ * using the same fit-centre mapping as the preview and the box overlay. Before the first analysed
+ * frame the picture size is unknown, so every point counts as inside.
+ */
+internal fun isInsideDisplayedFrame(
+    point: Offset,
+    frameW: Int,
+    frameH: Int,
+    viewW: Float,
+    viewH: Float
+): Boolean {
+    if (frameW <= 0 || frameH <= 0 || viewW <= 0f || viewH <= 0f) return true
+    val scale = min(viewW / frameW, viewH / frameH)
+    val offX = (viewW - frameW * scale) / 2f
+    val offY = (viewH - frameH * scale) / 2f
+    return point.x in offX..(offX + frameW * scale) && point.y in offY..(offY + frameH * scale)
 }
 
 /**

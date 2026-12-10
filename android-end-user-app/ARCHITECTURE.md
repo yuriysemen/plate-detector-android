@@ -28,7 +28,10 @@ opens straight on the camera, including on first launch. There's no model choice
 ([REQ-043](../requirements/REQ-043-done-end-user-app-minimal-camera-overlay.md)). The model ships in
 the APK and can't be swapped at runtime, so the app always uses the first valid bundled model,
 taking the first by file name if a build ever contains several. Settings opens only from the menu
-button. Closing it with Back returns to the camera.
+button. Closing it with Back returns to the camera. `showSettings` and `stopDetectionRequested` are
+plain `remember`, not saved state: if Android kills the process while Settings is open, the
+restored app reopens on the camera, never on Settings by itself. Defaults that apply without ever
+visiting Settings: confidence 0.5, scan interval 1 s, plate auto exposure on, flashlight off.
 
 ## Detection pipeline (per frame)
 
@@ -47,9 +50,11 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   │     └─ suppressDuplicates(): drop exact repeats + same-class IoU ≥ 0.7
   │           (the exported model pads unused rows with copies of its top detection)
   │
-  ├─ PlateOCR.recognizePlate()  (if detections not empty — always enabled)
+  ├─ PlateOCR.recognizePlate()  (if detections not empty and the screen is still alive)
   │     ├─ crop+pad bitmap to detection bounds
   │     └─ ML Kit TextRecognizer → clean alphanumeric text
+  │           (a `closed` flag makes reads after PlateOCR.close() return null quietly —
+  │            close() runs on the main thread while the last frame may still be in OCR)
   │
   └─ results posted to main thread → recompose overlay Canvas + beep
 ```
@@ -92,7 +97,10 @@ picker, which has been removed (REQ-043).
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
 - Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`)
 - Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap (`detectTapGestures(onDoubleTap)`) resets to 1×
-- Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring
+- Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring. Taps on the
+  black fit-centre bars around the picture are ignored (`isInsideDisplayedFrame()`): CameraX drops
+  such points, so they'd only draw a ring and pause plate auto exposure for nothing. Outside a tap,
+  focus is CameraX's default continuous AF (the app never sets an AF mode).
 
 **Zoom is the camera's own zoom** (REQ-043). It's centred and there's no pan: you aim by moving
 the phone, like any camera app. The range is the camera's (`zoomState.min/maxZoomRatio`, 1–8× on the

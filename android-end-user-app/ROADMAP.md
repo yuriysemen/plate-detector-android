@@ -18,7 +18,7 @@
 - [x] Live camera preview (CameraX, back camera)
 - [x] Processing guard: pauses when app goes to background
 - [x] Pinch-to-zoom with camera zoom (`detectTransformGestures` → `setZoomRatio`; REQ-043) — the only zoom control (no buttons/slider); double-tap resets to 1×; zoom survives the Settings round-trip. Camera zoom (not screen magnification) so distant plates get real detail at the 640×480 analysis size and the count matches the screen. A screen zoom + drag-pan variant was tried and dropped for that reason
-- [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring
+- [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring; taps on the black bars around the fit-centred picture are ignored (`isInsideDisplayedFrame()`, unit-tested)
 - [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
 - [x] **Plate-aware auto exposure** (REQ-044) — on detection, AE-only `FocusMeteringAction` on the largest plate (re-metered ≤ every 1.5 s, auto-cancels 2 s after plates leave, paused 3 s after a manual tap); "Auto exposure for plates" switch in Settings → Camera, on by default, persisted
 - [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported
@@ -49,6 +49,8 @@
 - [x] **Minimal camera overlay** (REQ-043) — removed the top status text (zoom × detections × latency, model name/source); added a red "detecting" dot top-right, level with the settings button, that flashes light red → fades to dark red on every actually analysed frame (stays dark if analysis stalls); removed the bottom zoom buttons (zoom is pinch-only now), moved the EV slider and the top torch button into Settings
 - [x] **Top-bar detection status** (REQ-043) — centred between the menu button and the dot: `DETECTING...` while nothing is found, `Detected: N items` when the latest analysed frame has detections
 - [x] "No models" error screen — Retry only; no accounts to sign into (REQ-031)
+- [x] **Settings only on user tap** — routing flags are plain `remember`, so an app restored after process death reopens on the camera, not on Settings (older v0.0.x builds also opened Settings on first run for the now-removed model picker)
+- [x] **OCR use-after-close fix** — a frame still in OCR when the camera screen closed hit the closed ML Kit recognizer ("This detector is already closed!"); `PlateOCR` now has a `closed` flag and the analyzer skips OCR once the screen has left
 
 ### Play Store readiness (requirements: REQ-031)
 - [x] **Detection-only split** — accounts, capture, cloud upload, and model auto-update removed
