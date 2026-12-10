@@ -167,7 +167,9 @@ class PlateDetector(
                 )
             }
 
-            return list.sortedByDescending { it.score }
+            // The exported model pads its fixed 300-row output by repeating the top detection
+            // (seen on device: 1 plate → 43 identical rows), so dedupe before anyone counts.
+            return suppressDuplicates(list)
         }
     }
 
@@ -348,4 +350,32 @@ class PlateDetector(
             }
         }
     }
+}
+
+/**
+ * Removes duplicate detections: exact repeats (the model's output padding) and boxes of the same
+ * class overlapping a higher-scoring one by IoU ≥ [iouThreshold]. Returns highest score first.
+ */
+internal fun suppressDuplicates(
+    detections: List<Detection>,
+    iouThreshold: Float = 0.7f
+): List<Detection> {
+    val kept = ArrayList<Detection>(detections.size)
+    for (d in detections.sortedByDescending { it.score }) {
+        if (kept.none { it.classId == d.classId && iou(it, d) >= iouThreshold }) kept += d
+    }
+    return kept
+}
+
+private fun iou(a: Detection, b: Detection): Float {
+    val ix = (min(a.rightPx, b.rightPx) - max(a.leftPx, b.leftPx)).coerceAtLeast(0f)
+    val iy = (min(a.bottomPx, b.bottomPx) - max(a.topPx, b.topPx)).coerceAtLeast(0f)
+    val inter = ix * iy
+    val areaA = (a.rightPx - a.leftPx).coerceAtLeast(0f) * (a.bottomPx - a.topPx).coerceAtLeast(0f)
+    val areaB = (b.rightPx - b.leftPx).coerceAtLeast(0f) * (b.bottomPx - b.topPx).coerceAtLeast(0f)
+    val union = areaA + areaB - inter
+    // Degenerate (zero-area) boxes: treat identical ones as full overlap.
+    if (union <= 0f) return if (a.leftPx == b.leftPx && a.topPx == b.topPx &&
+        a.rightPx == b.rightPx && a.bottomPx == b.bottomPx) 1f else 0f
+    return inter / union
 }

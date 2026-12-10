@@ -17,13 +17,11 @@
 ### Camera
 - [x] Live camera preview (CameraX, back camera)
 - [x] Processing guard: pauses when app goes to background
-- [x] Pinch-to-zoom (`detectTransformGestures` → `setZoomRatio`)
+- [x] Pinch-to-zoom with camera zoom (`detectTransformGestures` → `setZoomRatio`; REQ-043) — the only zoom control (no buttons/slider); double-tap resets to 1×; zoom survives the Settings round-trip. Camera zoom (not screen magnification) so distant plates get real detail at the 640×480 analysis size and the count matches the screen. A screen zoom + drag-pan variant was tried and dropped for that reason
 - [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring
-- [x] Zoom level indicator in top bar
-- [x] Torch toggle (flashlight button in top bar; auto-off on background; hidden when no flash unit)
-- [x] Zoom shortcut buttons — 1×/2×/3× pill buttons at bottom center; filtered to camera's max zoom; highlights active level
-- [x] Exposure compensation — EV slider above zoom buttons; reads `ExposureState` range; shows computed EV value; hidden when unsupported
-- [x] Analysis resolution control — `DEFAULT`/`LOW (640×480)`/`HD (1280×720)` picker in Settings; uses `ResolutionSelector`; camera rebinds on change
+- [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
+- [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported
+- [x] Fixed analysis resolution — always 640×480 via `ResolutionSelector` (REQ-043); the earlier Default/Low/HD picker was removed from Settings
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind
 
 ### Detection
@@ -32,6 +30,7 @@
 - [x] Bounding box overlay (fit-center coordinate mapping)
 - [x] Confidence threshold slider (per model, persisted in prefs)
 - [x] Beep on detection
+- [x] **Duplicate suppression** (REQ-043) — the exported model pads its fixed `[1, 300, 6]` output by repeating the top detection instead of zeroing unused rows (on device: 1 plate → 43 identical rows → "Detected: 49 items" with 3 boxes visible). `suppressDuplicates()` in `PlateDetector.kt` drops exact repeats and same-class boxes with IoU ≥ 0.7 to a higher-scoring one (unit-tested)
 
 ### OCR
 - [x] ML Kit text recognizer on cropped plate region
@@ -40,12 +39,14 @@
 
 ### Model management
 - [x] Bundled default models (downloaded at build time from GitHub Releases via `model_v*` tag; graceful fallback when no release found)
-- [x] Multiple models selectable in Settings
-- [x] Model description from `.txt` sidecar file
+- [x] Single bundled model, no picker (REQ-043): the model ships in the APK and can't be changed, so the Settings model list (and the "open Settings on first launch to pick a model" step) was removed; the app opens straight on the camera
 - [x] Model-discovery validation — `PlateDetector.isValidModel()` filters candidate models by their actual tensor shape before they're selectable, and asset discovery is scoped to `assets/models/` only (an earlier whole-assets-root fallback could surface an unrelated `.tflite` bundled by a dependency like ML Kit and crash on construction instead of showing "No detection model found")
 
 ### UI
-- [x] Settings screen (model picker, confidence slider, scan interval picker, analysis resolution picker)
+- [x] Settings screen (confidence slider, scan interval slider, Camera section: exposure / flashlight)
+- [x] **Crash fix — beep after release** — a frame result still queued when the camera screen closed (opening Settings / leaving the app) reached the released `ToneGenerator` → `RuntimeException: Method called after release()`. Late analysis callbacks are now dropped after dispose (`alive` flag) and the beep is `runCatching`-guarded
+- [x] **Minimal camera overlay** (REQ-043) — removed the top status text (zoom × detections × latency, model name/source); added a red "detecting" dot top-right, level with the settings button, that flashes light red → fades to dark red on every actually analysed frame (stays dark if analysis stalls); removed the bottom zoom buttons (zoom is pinch-only now), moved the EV slider and the top torch button into Settings
+- [x] **Top-bar detection status** (REQ-043) — centred between the menu button and the dot: `DETECTING...` while nothing is found, `Detected: N items` when the latest analysed frame has detections
 - [x] "No models" error screen — Retry only; no accounts to sign into (REQ-031)
 
 ### Play Store readiness (requirements: REQ-031)
@@ -79,7 +80,6 @@
 
 ### Detection
 - [ ] **Plate-specific model** — current model is generic YOLO; training a license-plate-only model would improve accuracy significantly
-- [ ] **NMS / deduplication** — current output may produce overlapping boxes for the same plate; add IoU-based suppression client-side if the exported model doesn't include it
 
 ### OCR
 - [ ] **OCR confidence filtering** — discard low-confidence reads (ML Kit doesn't expose per-char confidence; heuristic: minimum text length, alphanumeric ratio)

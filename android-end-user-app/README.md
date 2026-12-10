@@ -24,9 +24,13 @@ data-safety obligations. See
 - Bounding-box overlay with confidence score.
 - OCR: reads the plate text with ML Kit and shows it in the box label.
 - Optional beep alert on detection.
-- Multiple models selectable in Settings, with a per-model confidence threshold, scan interval, and
-  analysis resolution.
-- Camera controls: pinch-to-zoom, tap-to-focus, torch, zoom shortcuts, and exposure compensation.
+- One bundled model (no model picker). Settings has the confidence threshold and scan interval. Frames
+  are always analysed at 640×480.
+- Uncluttered camera screen: just the preview, the boxes, a settings button, and a red dot that
+  flashes each time a frame is analysed, and a short status between them: "DETECTING..." or
+  "Detected: N items".
+- Camera controls: pinch to zoom with the camera's zoom, which helps detect distant plates. Aim by
+  moving the phone. Double-tap resets the zoom, and tap focuses. Exposure compensation and the flashlight are in Settings.
 
 ## What it deliberately does not do
 

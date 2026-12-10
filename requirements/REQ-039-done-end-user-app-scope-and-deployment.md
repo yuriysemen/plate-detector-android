@@ -25,8 +25,9 @@ and OCR'd plate text overlaid live. Nothing else.
 
 - Live camera preview (CameraX) → TFLite YOLO detection → ML Kit OCR on each detected box →
   on-screen overlay.
-- Multiple bundled/local models selectable in Settings; per-model confidence threshold, scan
-  interval, analysis resolution.
+- A single model bundled in the APK. There is no model picker (see REQ-043). Settings has the
+  confidence threshold and scan interval, plus exposure and the flashlight. Zoom is done by
+  pinching the preview, using the camera's own zoom.
 - Optional beep on detection.
 - Everything runs fully on-device.
 

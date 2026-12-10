@@ -18,12 +18,17 @@ Single-Activity, fully Jetpack Compose app. No navigation library — navigation
 MainActivity
   └── LivePlateDetectionScreen          (top-level coordinator)
         ├── NoModelsScreen              (no .tflite bundled; Retry only — no accounts to sign into)
-        ├── SettingsScreen              (model picker + confidence/scan-interval/resolution sliders)
+        ├── SettingsScreen              (confidence/scan-interval + Camera section; no model picker, no resolution picker)
         └── LiveDetectionUi             (camera + detection + overlay)
               └── CameraPreviewWithAnalysis   (CameraX binding)
 ```
 
-`LivePlateDetectionScreen` owns the routing state (`showSettings`, `isModelEnabled`, `selectedId`). When no model is selected on first launch it opens Settings automatically.
+`LivePlateDetectionScreen` owns the routing state (`showSettings`, `stopDetectionRequested`). The app
+opens straight on the camera, including on first launch. There's no model choice
+([REQ-043](../requirements/REQ-043-done-end-user-app-minimal-camera-overlay.md)). The model ships in
+the APK and can't be swapped at runtime, so the app always uses the first valid bundled model,
+taking the first by file name if a build ever contains several. Settings opens only from the menu
+button. Closing it with Back returns to the camera.
 
 ## Detection pipeline (per frame)
 
@@ -37,8 +42,10 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   │     ├─ letterbox to model input size (black padding, scale preserved)
   │     ├─ Bitmap → ByteBuffer (RGB float32 or UINT8)
   │     ├─ TFLite Interpreter.runForMultipleInputsOutputs()
-  │     └─ decode output [1, N, 6] → List<Detection>
-  │           (unproject letterbox coords back to original-image pixels)
+  │     ├─ decode output [1, N, 6] → List<Detection>
+  │     │     (unproject letterbox coords back to original-image pixels)
+  │     └─ suppressDuplicates(): drop exact repeats + same-class IoU ≥ 0.7
+  │           (the exported model pads unused rows with copies of its top detection)
   │
   ├─ PlateOCR.recognizePlate()  (if detections not empty — always enabled)
   │     ├─ crop+pad bitmap to detection bounds
@@ -46,6 +53,13 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   │
   └─ results posted to main thread → recompose overlay Canvas + beep
 ```
+
+**Why `suppressDuplicates()` exists.** The bundled model has NMS baked in (`export_tflite.py`,
+`nms=True`), but its fixed 300-row output pads unused rows by repeating the top detection instead of
+zeroing them. In a device log, one plate's box appeared in row 0 and again in rows 258–299. Every
+copy passed the score threshold, so the count read "Detected: 49 items" with only 3 boxes visible:
+the copies are drawn on top of each other. The fix lives in the app, so models already exported
+this way work too. It's unit-tested in `SuppressDuplicatesTest`.
 
 Nothing here writes to disk or leaves the device — the pipeline exists purely to render the
 overlay and (optionally) beep.
@@ -62,11 +76,14 @@ produced here.
 is ever used in this app. `PlateDetector.isValidModel()` validates a candidate's tensor shape
 before it's offered as selectable — see `CLAUDE.md` for why.
 
-`ModelPrefs` (SharedPreferences) persists: selected model ID, per-model confidence threshold,
-show-labels flag, scan interval ms, analysis resolution.
+`ModelPrefs` (SharedPreferences) persists the per-model confidence threshold (keyed by model id),
+the show-labels flag, and the scan interval in ms. There's no selected-model key and no
+analysis-resolution key any more. `selected_model_id` / `analysis_resolution` values left by an
+older install are simply ignored.
 
-A `.txt` sidecar file with the same base name as a `.tflite` is shown as the model description in
-Settings.
+A `.txt` sidecar file with the same base name as a `.tflite` is still read into
+`ModelSpec.description`, but it isn't shown anywhere any more. It was only displayed in the model
+picker, which has been removed (REQ-043).
 
 ## Camera
 
@@ -74,20 +91,76 @@ Settings.
 
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
 - Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`)
-- Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`
+- Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap (`detectTapGestures(onDoubleTap)`) resets to 1×
 - Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring
 
-The top bar in `LiveDetectionUi` exposes:
-- **Settings button** (hamburger) — opens `SettingsScreen`
-- **Stats text** — zoom ratio, detection count, inference latency
-- **Torch button** — toggles `camera.cameraControl.enableTorch()`; only shown when `camera.cameraInfo.hasFlashUnit()` is true; automatically disabled when the app goes to background
+**Zoom is the camera's own zoom** (REQ-043). It's centred and there's no pan: you aim by moving
+the phone, like any camera app. The range is the camera's (`zoomState.min/maxZoomRatio`, 1–8× on the
+test Samsung). Because the zoom crops the full-resolution sensor *before* the frame is scaled down to
+the 640×480 analysis size, zooming gives the detector real extra detail on distant plates. On phones
+with a telephoto lens, CameraX switches to that lens automatically. The analysed frame is exactly
+what's on screen, so the detection count matches what the user sees.
 
-`SettingsScreen` — below the model list card: confidence threshold slider, scan interval slider,
-and analysis resolution picker. That's the whole screen; there's no account/upload section.
-- **Zoom shortcut buttons** — 1×/2×/3× pill buttons at bottom center; filtered to `camera.cameraInfo.zoomState.maxZoomRatio`; tapping calls `setZoomRatio()`; active level highlighted in white
-- **EV slider** — horizontal slider above zoom buttons; range and step read from `camera.cameraInfo.exposureState`; calls `setExposureCompensationIndex()`; displays computed EV value (`index × step`); hidden when `isExposureCompensationSupported` is false; resets to 0 on model change
-- **Analysis resolution** — `AnalysisResolution` enum (`DEFAULT`/`LOW`/`HD`) persisted in `ModelPrefs`; wired into `ImageAnalysis.Builder` via `ResolutionSelector` + `ResolutionStrategy`; camera is fully rebound when changed (via `key(spec.id, analysisResolution)`); picker shown in `SettingsScreen`
+A screen-level zoom + pan (magnifying the displayed preview with `graphicsLayer`) was tried and
+dropped. The preview looked sharp, but the detector still got the whole 640×480 frame, so zooming
+added no detail, and the count included plates that weren't visible. Sensor-crop panning (Camera2
+`SCALER_CROP_REGION`) was considered and not built, because many devices only support a centred
+crop. The zoom ratio is hoisted to `LivePlateDetectionScreen` (`rememberSaveable`, session-only) and
+re-applied with `LaunchedEffect(camera, zoomRatio)` when the camera rebinds after Settings.
+
+The camera screen is deliberately bare ([REQ-043](../requirements/REQ-043-done-end-user-app-minimal-camera-overlay.md)):
+nothing but the preview, the box overlay, and a top bar with three items:
+- **Settings button** (hamburger, top-left) — opens `SettingsScreen`
+- **Detection status** (centre, between the two) — `detectionStatusText(lastDetections.size)`:
+  `DETECTING...` while scanning with nothing found in the latest analysed frame, and
+  `Detected: N items` (`1 item` when singular) when that frame has detections. N counts detection
+  boxes whether or not OCR read the plate text. Shown only while detection runs (permission
+  granted, camera bound, detection enabled), in white `titleMedium` SemiBold.
+- **Detecting indicator** (top-right, same row and 48dp footprint as the settings button) — a 14dp
+  red dot (`DetectingIndicator`) driven by real analysis, not a free-running animation: every
+  completed frame analysis (`onResult`) bumps `analysisTick`, which snaps the dot to light red
+  (`#FF5252`) and fades it back to dark red (`#8B0000`) over 600 ms. So it pulses at the scan-interval
+  rate, and if analysis stalls it stays dark. Shown only once at least one frame has been analysed in
+  this camera session and while detection is enabled (foreground, not stopping for Settings).
+
+The "Camera permission required" screen is offset below the top bar so the settings button doesn't
+overlap its text.
+
+Apart from that status, there's no stats text (zoom / latency) and no model label over the preview, and
+no on-screen zoom buttons, EV slider, or torch button. Zoom is done by pinching the preview (camera zoom), and
+the other two controls are in Settings.
+
+`SettingsScreen` contains, in order: the confidence threshold slider (for the bundled model), the
+scan interval slider, and a **Camera** section. There's no model
+list. That's the whole screen; there's no
+account/upload section.
+- **Camera section** (`CameraControlsSection`) — capabilities come from
+  `rememberBackCameraCapabilities()` (`CameraCapabilities.kt`), which reads the back camera's static
+  `CameraInfo` via `ProcessCameraProvider.getCameraInfo(DEFAULT_BACK_CAMERA)` — works while Settings is
+  open and the camera is unbound. The section is omitted if no back camera info is available. Values
+  are hoisted to `LivePlateDetectionScreen` as `rememberSaveable` state (session-only, not in
+  `ModelPrefs`) and applied by `LiveDetectionUi` through `LaunchedEffect(camera, …)` whenever the
+  camera binds or a value changes:
+  - **Exposure** — EV slider; range and step from `exposureState`; displays `index × step`; applied
+    with `setExposureCompensationIndex()`; hidden when compensation is unsupported. No longer reset on
+    model change (it's chosen on the same screen as the model).
+  - **Flashlight** — `Switch`; shown only when `hasFlashUnit()`. The torch is lit as
+    `torchEnabled && detectionEnabled`, so it's off in the background and while Settings is open,
+    but the user's choice is kept and the torch relights when detection resumes.
+- **Analysis resolution** — fixed at 640×480 (`ANALYSIS_SIZE`, the former "Low" option). It's
+  applied through `ImageAnalysis.Builder` with a `ResolutionSelector` + `ResolutionStrategy`
+  (`FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER`). It isn't user-configurable: the `AnalysisResolution`
+  enum and the Settings picker were removed (REQ-043).
 - **Scan interval** — time between frames analysed (5 s / 2 s / 1 s / ½ s / No delay, default 1 s) persisted in `ModelPrefs` as `scan_interval_ms`; applied per-frame via `rememberUpdatedState`; RadioButton list in `SettingsScreen`; no camera rebind needed
+
+**Late-callback guard.** `CameraPreviewWithAnalysis` posts results from the analysis thread to the
+main thread. A result can still be queued when the composable is disposed (Settings opened, app
+closed). An `AtomicBoolean alive`, cleared in `onDispose`, makes the composable drop those late
+`onResult`, `onProcessingChanged` and `onCameraReady` callbacks. It also skips camera binding if the
+provider becomes ready only after disposal. The beep's `ToneGenerator.startTone` is additionally
+wrapped in `runCatching`. Before this guard, a late result could reach the already-released
+`ToneGenerator` and crash with `RuntimeException: Method called after release()`. This was seen on
+a device on 2026-12-10.
 
 Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecycle event) and `keepScreenOn` is tied to the same flag.
 
@@ -100,4 +173,5 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 | `ModelSource` | `ModelTypes.kt` | Sealed: `Asset(path)`, `FilePath(file)`, `ContentUri(uri)` — only `Asset` is produced here |
 | `CoordFormat` | `ModelTypes.kt` | `XYXY_SCORE_CLASS` or `YXYX_SCORE_CLASS` — how model output columns map |
 | `OCRResult` | `PlateOCR.kt` | Cleaned plate text + confidence estimate |
-| `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: selected model, per-model conf, show-labels, analysis resolution, `scan_interval_ms` (default 1000) |
+| `CameraCapabilities` | `CameraCapabilities.kt` | Back camera EV range/step and flash presence — drives the Settings camera section (hidden if it has neither) |
+| `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000) |
