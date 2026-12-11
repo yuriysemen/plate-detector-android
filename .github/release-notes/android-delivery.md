@@ -1,15 +1,12 @@
-# Android delivery build — v0.0.18
+# Android delivery build — v0.0.19
 
 This release contains signed-by-GitHub build artifacts for distributing the Android app.
 
-## What's new since v0.0.17
+## What's new since v0.0.18
 
-### Plate numbers, properly formatted
-- The label above a plate now shows the number formatted the way it's printed, for example `AA 2345 BC`, instead of raw run-together text.
-- The app knows Ukrainian plate formats, including square two-row plates, and the current formats of 16 EU countries: Poland, Slovakia, Hungary, Romania, Bulgaria, Germany, Czechia, Lithuania, Latvia, Estonia, France, Italy, Spain, Portugal, Belgium and the Netherlands.
-- Commonly confused characters are corrected based on where they sit in the format. A digit where a letter belongs becomes a letter (`8` → `B`), and a letter where a digit belongs becomes a digit (`B` → `8`). A correction is only made if the result is a letter that country actually uses on its plates.
-- Stray characters picked up from the plate frame or the blue country band are ignored.
-- Text that doesn't match any known plate format is no longer shown.
+### Settings
+- The manual exposure slider is now disabled while **Auto exposure for plates** is on, and the camera ignores the manual value. Your manual value comes back when you turn auto exposure off.
+- Settings now has a back arrow next to the title, so you can return to the camera without the system Back gesture.
 
 ## What's included
 - **Android App Bundle (.aab)** for uploading to Google Play Console.
@@ -23,3 +20,4 @@ This release contains signed-by-GitHub build artifacts for distributing the Andr
 - These artifacts are generated from the tagged commit that created this release.
 - Plate auto exposure has been checked on a Samsung SM-A266B, but not yet on real plates at night.
 - Plate number formatting has been checked on a Samsung SM-A266B using plate images on a screen.
+- The Settings changes in this release were built and installed on a Samsung SM-A266B; the disabled slider and back arrow were not checked there by tapping through.
