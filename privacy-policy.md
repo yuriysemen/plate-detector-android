@@ -36,6 +36,10 @@ encrypted in transit (HTTPS) and is not transferred to third parties. Details:
 https://developers.google.com/ml-kit/android-data-disclosure. Google's handling of this data is
 governed by the Google Privacy Policy: https://policies.google.com/privacy.
 
+Google may process this data in the **United States** and other countries where it or its
+service providers operate. Google relies on recognized safeguards for such transfers (for example
+the EU Standard Contractual Clauses and the EU-U.S., UK and Swiss-U.S. Data Privacy Frameworks).
+
 ## Data collection and sharing
 - No user account is required.
 - The app does not use advertising SDKs or the advertising ID.
@@ -46,6 +50,24 @@ governed by the Google Privacy Policy: https://policies.google.com/privacy.
 ## Data retention
 The app keeps no camera content or personal data, and the developer operates no server that
 receives data from the app. Retention of the ML Kit diagnostic data is decided by Google.
+
+## Legal basis and your rights
+The ML Kit diagnostic data is processed on the basis of **legitimate interests**: keeping the
+text-recognition feature working reliably and measuring its performance. The developer does not
+receive or hold this data, or any other personal data about you, so there is nothing the developer
+can access, correct, export or delete on your behalf. Requests about the ML Kit data can be made
+to Google (https://policies.google.com/privacy). You can stop all processing at any time by
+uninstalling the app.
+
+Depending on where you live (for example the EU/EEA under the GDPR, the United Kingdom under the
+UK GDPR, or Switzerland under the Federal Act on Data Protection), you have rights to access,
+correct, erase, restrict or object to the processing of your personal data, and the right to lodge
+a complaint with your data protection authority — in the UK the Information Commissioner's Office
+(https://ico.org.uk), in Switzerland the Federal Data Protection and Information Commissioner
+(https://www.edoeb.admin.ch), or in the EU/EEA your local supervisory authority.
+
+## Children
+The app is not directed at children.
 
 ## Changes to this policy
 If the app changes in a way that affects privacy (for example, adding analytics, cloud processing,
