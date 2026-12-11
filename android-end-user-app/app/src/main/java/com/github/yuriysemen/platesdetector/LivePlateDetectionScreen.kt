@@ -519,12 +519,14 @@ private fun LiveDetectionUi(
         cam.cameraControl.setZoomRatio(target)
     }
 
-    LaunchedEffect(camera, exposureIndex) {
+    LaunchedEffect(camera, exposureIndex, plateAutoExposure) {
         val cam = camera ?: return@LaunchedEffect
         val state = cam.cameraInfo.exposureState
         if (!state.isExposureCompensationSupported) return@LaunchedEffect
         val range = state.exposureCompensationRange
-        cam.cameraControl.setExposureCompensationIndex(exposureIndex.coerceIn(range.lower, range.upper))
+        // Plate auto exposure owns exposure; the manual EV only applies when it's off.
+        val target = if (plateAutoExposure) 0 else exposureIndex
+        cam.cameraControl.setExposureCompensationIndex(target.coerceIn(range.lower, range.upper))
     }
 
     LaunchedEffect(focusTapKey) {

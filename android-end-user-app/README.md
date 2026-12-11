@@ -33,9 +33,11 @@ Play Store data-safety declaration. See
   flashes each time a frame is analysed, and a short status between them: "DETECTING..." or
   "Detected: N items".
 - Camera controls: pinch to zoom with the camera's zoom, which helps detect distant plates. Aim by
-  moving the phone. Double-tap resets the zoom, and tap focuses. Exposure compensation and the flashlight are in Settings.
+  moving the phone. Double-tap resets the zoom, and tap focuses. Exposure compensation and the flashlight are in Settings
+  (back arrow top-left returns to the camera).
 - Auto exposure for plates (on by default): when a plate is found, the camera sets exposure on it,
-  so reflective plates at night aren't washed out.
+  so reflective plates at night aren't washed out. While it's on, the manual exposure slider is
+  disabled.
 
 ## What it deliberately does not do
 

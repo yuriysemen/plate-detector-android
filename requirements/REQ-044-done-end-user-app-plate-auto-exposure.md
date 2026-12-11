@@ -45,8 +45,10 @@ Behaviour (`LivePlateDetectionScreen.kt`):
   About 2 s after the last plate is gone, the auto-cancel returns the camera to whole-scene metering.
 - After a manual tap-to-focus, plate metering pauses for **3 s** (`MANUAL_TAP_GRACE_MS`), so it
   doesn't override the user's tap.
-- The manual **EV slider still applies** on top of the metering, as a fine adjustment. While the
-  feature is on, its label reads "Exposure adjustment".
+- While the feature is on, the manual **EV slider is disabled** (label "Exposure: Auto") and EV 0
+  is applied, so the camera alone decides exposure. The manual EV value is kept and applied again
+  when the feature is turned off. (Changed 2026-12-11; originally the slider stayed active as a
+  fine adjustment on top of the metering.)
 - The setting is **"Auto exposure for plates"** in Settings → Camera. It's persisted in `ModelPrefs`
   as `plate_auto_exposure` (default `true`) and shown on every device. On a camera without AE
   regions, turning it on simply does nothing.

@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -69,7 +73,12 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text("Settings", style = MaterialTheme.typography.titleLarge)
+            }
 
             // Confidence threshold for the bundled model
             Text(
@@ -140,14 +149,20 @@ private fun CameraControlsSection(
     if (caps.exposureSupported && caps.exposureMaxIndex > caps.exposureMinIndex) {
         val index = exposureIndex.coerceIn(caps.exposureMinIndex, caps.exposureMaxIndex)
         val ev = index * caps.exposureStep
+        // While plate auto exposure is on, the camera owns exposure: the manual slider is disabled
+        // (and EV 0 is applied); the saved manual value comes back when auto is turned off.
         Text(
-            (if (plateAutoExposure) "Exposure adjustment: EV " else "Exposure: EV ") +
-                "${if (ev >= 0f) "+" else ""}${"%.1f".format(Locale.ROOT, ev)}",
+            if (plateAutoExposure) {
+                "Exposure: Auto"
+            } else {
+                "Exposure: EV ${if (ev >= 0f) "+" else ""}${"%.1f".format(Locale.ROOT, ev)}"
+            },
             style = MaterialTheme.typography.bodyMedium
         )
         Slider(
-            value = index.toFloat(),
+            value = if (plateAutoExposure) 0f else index.toFloat(),
             onValueChange = { onExposureIndexChange(it.roundToInt()) },
+            enabled = !plateAutoExposure,
             valueRange = caps.exposureMinIndex.toFloat()..caps.exposureMaxIndex.toFloat(),
             steps = (caps.exposureMaxIndex - caps.exposureMinIndex - 1).coerceAtLeast(0)
         )

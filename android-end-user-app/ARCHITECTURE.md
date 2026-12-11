@@ -28,7 +28,7 @@ opens straight on the camera, including on first launch. There's no model choice
 ([REQ-043](../requirements/REQ-043-done-end-user-app-minimal-camera-overlay.md)). The model ships in
 the APK and can't be swapped at runtime, so the app always uses the first valid bundled model,
 taking the first by file name if a build ever contains several. Settings opens only from the menu
-button. Closing it with Back returns to the camera. `showSettings` and `stopDetectionRequested` are
+button. Closing it with the top-left back arrow (or system Back) returns to the camera. `showSettings` and `stopDetectionRequested` are
 plain `remember`, not saved state: if Android kills the process while Settings is open, the
 restored app reopens on the camera, never on Settings by itself. Defaults that apply without ever
 visiting Settings: confidence 0.5, scan interval 1 s, plate auto exposure on, flashlight off.
@@ -165,8 +165,9 @@ account/upload section.
     `torchEnabled && detectionEnabled`, so it's off in the background and while Settings is open,
     but the user's choice is kept and the torch relights when detection resumes.
   - **Auto exposure for plates** (REQ-044) — a `Switch`, on by default and persisted as
-    `plate_auto_exposure`. It's shown first in the section. While it's on, the EV slider's label
-    reads "Exposure adjustment".
+    `plate_auto_exposure`. It's shown first in the section. While it's on, the EV slider is disabled (label
+    "Exposure: Auto") and EV 0 is applied (`LaunchedEffect(camera, exposureIndex, plateAutoExposure)`);
+    the manual EV is kept and re-applied when it's turned off.
 - **Plate-aware auto exposure** ([REQ-044](../requirements/REQ-044-done-end-user-app-plate-auto-exposure.md)) —
   this runs in `onResult`. When a frame has detections, `plateMeteringTarget()` takes the centre of
   the **largest** detection and maps it through the fit-center transform into preview-view
