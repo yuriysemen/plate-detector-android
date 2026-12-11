@@ -1,18 +1,15 @@
-# Android delivery build — v0.0.17
+# Android delivery build — v0.0.18
 
 This release contains signed-by-GitHub build artifacts for distributing the Android app.
 
-## What's new since v0.0.16
+## What's new since v0.0.17
 
-### No internet access
-- The app no longer has the internet permission. It never needed the internet: detection and text recognition both run on the device.
-- Google ML Kit, used for text recognition, used to send Google diagnostic data (device and app information, performance metrics). It can no longer send anything. Nothing leaves the device.
-
-### Devices without a back camera
-- Google Play no longer offers the app to devices without a back camera. On those devices it could not work and crashed on launch.
-
-### Fixes
-- **Text recognition on small or distant plates.** Plates whose cropped image was under 32 pixels made text recognition fail with an error. They are now skipped quietly.
+### Plate numbers, properly formatted
+- The label above a plate now shows the number formatted the way it's printed, for example `AA 2345 BC`, instead of raw run-together text.
+- The app knows Ukrainian plate formats, including square two-row plates, and the current formats of 16 EU countries: Poland, Slovakia, Hungary, Romania, Bulgaria, Germany, Czechia, Lithuania, Latvia, Estonia, France, Italy, Spain, Portugal, Belgium and the Netherlands.
+- Commonly confused characters are corrected based on where they sit in the format. A digit where a letter belongs becomes a letter (`8` → `B`), and a letter where a digit belongs becomes a digit (`B` → `8`). A correction is only made if the result is a letter that country actually uses on its plates.
+- Stray characters picked up from the plate frame or the blue country band are ignored.
+- Text that doesn't match any known plate format is no longer shown.
 
 ## What's included
 - **Android App Bundle (.aab)** for uploading to Google Play Console.
@@ -25,3 +22,4 @@ This release contains signed-by-GitHub build artifacts for distributing the Andr
 ## Notes
 - These artifacts are generated from the tagged commit that created this release.
 - Plate auto exposure has been checked on a Samsung SM-A266B, but not yet on real plates at night.
+- Plate number formatting has been checked on a Samsung SM-A266B using plate images on a screen.

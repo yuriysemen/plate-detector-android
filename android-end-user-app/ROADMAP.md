@@ -40,7 +40,7 @@
 - [x] ML Kit text recognizer on cropped plate region
 - [x] OCR result shown in bounding box label
 - [x] OCR always enabled — runs automatically on every detection
-- [x] **Plate number pattern resolution** (REQ-045): `plates/PlateNumberResolver` matches OCR text against UA and EU formats in use since 2010 (`plates/PlatePatterns`). It repairs look-alike characters by slot (`8 → B` in a letter slot, `B → 8` in a digit slot), only where the result is legal for that format. It uses the OCR's spacing and the country band as evidence. The label shows the formatted number (`AA 2345 BC`), or nothing when unresolved. Unit-tested, and verified on the SM-A266B
+- [x] **Plate number pattern resolution** (REQ-045, v0.0.18): `plates/PlateNumberResolver` matches OCR text against UA and EU formats in use since 2010 (`plates/PlatePatterns`). It repairs look-alike characters by slot (`8 → B` in a letter slot, `B → 8` in a digit slot), only where the result is legal for that format. It uses the OCR's spacing and the country band as evidence. The label shows the formatted number (`AA 2345 BC`), or nothing when unresolved. Unit-tested, and verified on the SM-A266B
 - [x] **Skip crops under 32 px** — small/distant plates gave ML Kit crops below its 32 px minimum (`InputImage width and height should be at least 32!`, dozens per minute in logcat); `PlateOCR` now skips them (`isLargeEnoughForOcr`, unit-tested)
 
 ### Model management
