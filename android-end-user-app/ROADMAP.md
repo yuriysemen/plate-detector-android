@@ -21,7 +21,7 @@
 - [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring; taps on the black bars around the fit-centred picture are ignored (`isInsideDisplayedFrame()`, unit-tested)
 - [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
 - [x] **Plate-aware auto exposure** (REQ-044) — on detection, AE-only `FocusMeteringAction` on the largest plate (re-metered ≤ every 1.5 s, auto-cancels 2 s after plates leave, paused 3 s after a manual tap); "Auto exposure for plates" switch in Settings → Camera, on by default, persisted
-- [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported; disabled ("Exposure: Auto", EV 0 applied) while plate auto exposure is on (v0.0.19)
+- [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported; disabled ("Exposure: Auto", EV 0 applied) while plate auto exposure is on (v0.0.19, verified on the SM-A266B)
 - [x] Fixed analysis resolution — always 640×360 via `ResolutionSelector` (REQ-043; 640×480 until 2026-12-11); the earlier Default/Low/HD picker was removed from Settings
 - [x] **16:9 preview + analysis** — both use the same 16:9 aspect strategy, so the picture fills most of a tall screen (4:3 left big black bars) and the analysed frame still equals what's shown
 - [x] **Picture centred below the top bar** — equal black gaps between the menu icon and the picture and below it; the picture no longer slides under the menu

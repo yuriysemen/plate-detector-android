@@ -62,8 +62,8 @@ Behaviour (`LivePlateDetectionScreen.kt`):
   `Result3A(status=0)`. There were no crashes.
 - **Not yet verified:** the effect on real reflective plates at night, or on backlit plates in
   daylight. The on-device test used plate photos on a monitor.
-- The disabled-slider change (2026-12-11, v0.0.19) is built and unit-tested and was installed on the
-  SM-A266B; it has not yet been confirmed there by hand.
+- The disabled-slider change (2026-12-11, v0.0.19) was verified by hand on the SM-A266B: with the
+  feature on, the slider is greyed out and reads "Exposure: Auto"; turning it off re-enables it.
 
 ## Out of scope
 
