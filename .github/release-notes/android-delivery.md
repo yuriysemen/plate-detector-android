@@ -20,4 +20,4 @@ This release contains signed-by-GitHub build artifacts for distributing the Andr
 - These artifacts are generated from the tagged commit that created this release.
 - Plate auto exposure has been checked on a Samsung SM-A266B, but not yet on real plates at night.
 - Plate number formatting has been checked on a Samsung SM-A266B using plate images on a screen.
-- The Settings changes in this release were built and installed on a Samsung SM-A266B; the disabled slider and back arrow were not checked there by tapping through.
+- The Settings back arrow has been checked on a Samsung SM-A266B. The disabled exposure slider was built and installed there but not yet confirmed by hand.

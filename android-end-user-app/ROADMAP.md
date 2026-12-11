@@ -49,7 +49,7 @@
 - [x] Model-discovery validation — `PlateDetector.isValidModel()` filters candidate models by their actual tensor shape before they're selectable, and asset discovery is scoped to `assets/models/` only (an earlier whole-assets-root fallback could surface an unrelated `.tflite` bundled by a dependency like ML Kit and crash on construction instead of showing "No detection model found")
 
 ### UI
-- [x] Settings screen (confidence slider, scan interval slider, Camera section: exposure / flashlight); back arrow next to the title (v0.0.19)
+- [x] Settings screen (confidence slider, scan interval slider, Camera section: exposure / flashlight); back arrow next to the title (v0.0.19, verified on the SM-A266B)
 - [x] **Crash fix — beep after release** — a frame result still queued when the camera screen closed (opening Settings / leaving the app) reached the released `ToneGenerator` → `RuntimeException: Method called after release()`. Late analysis callbacks are now dropped after dispose (`alive` flag) and the beep is `runCatching`-guarded
 - [x] **Minimal camera overlay** (REQ-043) — removed the top status text (zoom × detections × latency, model name/source); added a red "detecting" dot top-right, level with the settings button, that flashes light red → fades to dark red on every actually analysed frame (stays dark if analysis stalls); removed the bottom zoom buttons (zoom is pinch-only now), moved the EV slider and the top torch button into Settings
 - [x] **Top-bar detection status** (REQ-043) — centred between the menu button and the dot: `DETECTING...` while nothing is found, `Detected: N items` when the latest analysed frame has detections
