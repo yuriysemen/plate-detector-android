@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Published, detection-only Android app** — real-time on-device license plate detection and OCR.
 Uses a YOLO TFLite model for bounding-box detection and ML Kit for text recognition. It stores
-nothing, uploads nothing, requires no account, and its own code makes no network calls at runtime (ML Kit sends Google diagnostic telemetry) (see
+nothing, uploads nothing, requires no account, and has no `INTERNET` permission, so nothing can make network calls at runtime (see
 [REQ-031](../requirements/REQ-031-done-split-detection-and-training-apps.md)). The
 account/capture/upload pipeline this app used to have now lives entirely in
 [`../android-training-data-collection-app/`](../android-training-data-collection-app/CLAUDE.md), an internal, unpublished counterpart —
@@ -69,7 +69,7 @@ The app is entirely single-Activity Compose. `MainActivity` renders `LivePlateDe
    `CameraCapabilities.kt` — `rememberBackCameraCapabilities()` reads the back camera's EV/flash support from static `CameraInfo` (`ProcessCameraProvider.getCameraInfo`) so Settings can show those controls while the camera is unbound.
 3. `CameraPreviewWithAnalysis` — binds CameraX `Preview` + `ImageAnalysis` to the lifecycle. Frame → YUV→NV21→JPEG→Bitmap conversion, rotation, then detection on a single-thread executor. Results are posted to the main thread; an `alive` flag cleared on dispose drops late ones (they used to crash on the released beep `ToneGenerator`).
 4. `PlateDetector` — wraps TFLite `Interpreter`. Accepts `ModelSource` (asset or file path), performs letterbox preprocessing, runs inference, decodes `[1, N, 6]` output (`[x1,y1,x2,y2,score,class]`), unprojects coordinates back to original-image space, and runs `suppressDuplicates()`. The exported model pads unused output rows with copies of its top detection, so without that step one plate was counted dozens of times. It drops exact repeats and same-class boxes with IoU ≥ 0.7. `PlateDetector.isValidModel()` (companion function) does the same shape checks against a candidate file *before* it's offered as selectable — `LivePlateDetectionScreen.availableModels()` filters `listAssetModels()` through it, so a build with no real model bundled can't accidentally surface an unrelated `.tflite` (e.g. one of ML Kit's own internal OCR models) as a "model" and crash on construction; it shows "No detection model found" instead. Asset discovery is scoped to `assets/models/` only — no fallback scan of the whole assets root.
-5. `PlateOCR` — wraps ML Kit `TextRecognizer`. Receives a cropped plate bitmap, returns `OCRResult` with cleaned alphanumeric text. A `closed` flag makes reads after `close()` return null quietly (the last frame can still be in OCR when the screen tears down).
+5. `PlateOCR` — wraps ML Kit `TextRecognizer`. Receives a cropped plate bitmap, returns `OCRResult` with cleaned alphanumeric text. A `closed` flag makes reads after `close()` return null quietly (the last frame can still be in OCR when the screen tears down). Crops under 32 px on either side (`MIN_OCR_SIZE_PX`, ML Kit's minimum) are skipped before calling ML Kit.
 
 **Key data types:**
 - `ModelSpec` / `ModelSource` (`Asset` / `FilePath` — `FilePath` is unused today since there's no runtime download, kept for type-shape parity with `android-training-data-collection-app`) / `CoordFormat` / `Detection` / `ModelOrigin` (only `DEFAULT` is ever produced here; `DOWNLOADED`/`CUSTOM`/`LEGACY_EXTERNAL` are vestigial and harmless).
@@ -78,7 +78,9 @@ The app is entirely single-Activity Compose. `MainActivity` renders `LivePlateDe
 
 **Processing guard:** detection is disabled when the app is not in the foreground (`ON_STOP`).
 
-**No uploads, no accounts:** the app's own manifest declares only `CAMERA`. `INTERNET` and `ACCESS_NETWORK_STATE` are merged in by ML Kit's `datatransport` dependency, which sends Google diagnostic telemetry (device/app info, per-installation ID, performance metrics — no images or plate text); this is disclosed in `privacy-policy.md` and the Play Data Safety form. There is nothing to sign in to and nothing to upload.
+**No network, no accounts:** the manifest declares `CAMERA` and removes the `INTERNET` permission that ML Kit's `datatransport` dependency merges in (`tools:node="remove"`) — that dependency would otherwise send Google diagnostic telemetry. Its upload attempts now fail with a logged `SecurityException: Permission denied (missing INTERNET permission?)` from `TransportRuntime.Executor`, which is expected and harmless (verified on the SM-A266B; OCR unaffected because the text-recognition model is bundled). Keep `ACCESS_NETWORK_STATE` (merged in, no data access): `datatransport` schedules its upload job with a network constraint, which needs it. Play Data Safety: "No data collected". There is nothing to sign in to and nothing to upload.
+
+**Camera required:** `uses-feature android.hardware.camera` is `required="true"` — the app only uses the back camera and has no fallback when there isn't one, so Play must not offer it to such devices.
 
 ## Commit preparation
 

@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- The app needs no network. ML Kit's datatransport dependency merges INTERNET in to send
+         Google diagnostic telemetry; removing it keeps everything on the device. OCR still works
+         because the text-recognition model is bundled. ACCESS_NETWORK_STATE is left in place:
+         datatransport schedules its upload job with a network constraint, which requires it. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+
+    <!-- Required: the app only works with the back camera (CameraSelector.DEFAULT_BACK_CAMERA) and
+         has no no-camera fallback, so Play must not offer it to devices without one. -->
     <uses-feature
         android:name="android.hardware.camera"
-        android:required="false" />
+        android:required="true" />
 
     <application
         android:allowBackup="false"

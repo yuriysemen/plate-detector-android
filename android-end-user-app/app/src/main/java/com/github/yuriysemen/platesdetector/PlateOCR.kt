@@ -30,6 +30,9 @@ class PlateOCR(private val debugLogs: Boolean = false) {
      */
     fun recognizePlate(bitmap: Bitmap): OCRResult? {
         if (closed) return null
+        // ML Kit rejects images under 32 px on either side ("InputImage width and height should
+        // be at least 32!"); small or distant plates produce such crops. Skip them quietly.
+        if (!isLargeEnoughForOcr(bitmap.width, bitmap.height)) return null
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val visionText = Tasks.await(recognizer.process(image))
@@ -131,6 +134,14 @@ class PlateOCR(private val debugLogs: Boolean = false) {
             if (debugLogs) Log.e("PlateOCR", "Failed to crop bitmap", e)
             bitmap
         }
+    }
+
+    companion object {
+        /** ML Kit's minimum input size, in pixels, for each side of the image. */
+        const val MIN_OCR_SIZE_PX = 32
+
+        fun isLargeEnoughForOcr(width: Int, height: Int): Boolean =
+            width >= MIN_OCR_SIZE_PX && height >= MIN_OCR_SIZE_PX
     }
 
     /**

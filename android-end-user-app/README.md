@@ -9,12 +9,12 @@ Published on Google Play as *Car Plate Detector*
 ## Why this module exists
 
 This is the product the rest of the repository exists to improve. It is deliberately small:
-**detection only**. It has no accounts, stores no camera frames, uploads nothing. (The `INTERNET`
-permission in the merged manifest comes from Google ML Kit, which sends Google diagnostic
-telemetry — no images or plate text.) That is a design decision, not a limitation — the app used to also
+**detection only**. It has no accounts, stores no camera frames, uploads nothing, and has no
+internet permission — the `INTERNET` permission Google ML Kit's dependency would add is removed in
+the manifest, so not even ML Kit's diagnostic telemetry can leave the device. That is a design decision, not a limitation — the app used to also
 collect training data, and that pipeline was split out into a separate internal app so the public
-app could make a simple, verifiable privacy promise (no images or plate text leave the device) with a
-minimal Play Store data-safety declaration. See
+app could make a simple, verifiable privacy promise ("collects nothing") with a "no data collected"
+Play Store data-safety declaration. See
 [REQ-031](../requirements/REQ-031-done-split-detection-and-training-apps.md) for the reasoning and
 [REQ-039](../requirements/REQ-039-done-end-user-app-scope-and-deployment.md) for the current scope.
 
@@ -40,8 +40,10 @@ minimal Play Store data-safety declaration. See
 - No sign-in or accounts.
 - No storage of camera frames or detections (`android:allowBackup="false"`, and nothing sensitive is
   written in the first place).
-- No upload of app data. `INTERNET` / `ACCESS_NETWORK_STATE` are not declared in the app's own
-  manifest, but ML Kit's `datatransport` dependency merges them in to send Google diagnostic data.
+- No upload and no network access. ML Kit's `datatransport` dependency merges in `INTERNET` to send
+  Google diagnostic telemetry; the manifest removes it (`tools:node="remove"`), so those sends fail
+  harmlessly. `ACCESS_NETWORK_STATE` (no data access) stays — `datatransport` needs it to schedule
+  its upload job.
 - No training-data collection or review. That lives in
   [`android-training-data-collection-app`](../android-training-data-collection-app/README.md) and
   [`android-training-data-reviewing-app`](../android-training-data-reviewing-app/README.md).
@@ -137,9 +139,9 @@ To sign locally, set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDR
 
 ## Privacy
 
-Camera frames are processed in memory and discarded. No images or plate text are uploaded and the app
-has no analytics or tracking of its own. Google ML Kit (used for OCR) sends Google diagnostic and
-usage data — device/app info, a per-installation ID, performance metrics. See the [Privacy Policy](../privacy-policy.md).
+Camera frames are processed in memory and discarded. Nothing is uploaded, no analytics or tracking
+is included, and the app has no internet permission (since v0.0.17), so even Google ML Kit's
+diagnostic telemetry cannot leave the device. See the [Privacy Policy](../privacy-policy.md).
 
 ## More detail
 

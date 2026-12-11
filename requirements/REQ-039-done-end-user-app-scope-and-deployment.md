@@ -36,8 +36,8 @@ and OCR'd plate text overlaid live. Nothing else.
 - **No accounts, no sign-in.**
 - **No storage** of camera frames — nothing is written to disk beyond the selected model file
   itself.
-- **No upload of app data.** The only network traffic is Google ML Kit's diagnostic telemetry
-  (its `datatransport` dependency merges `INTERNET` into the manifest). Model selection is limited to what's bundled at build
+- **No upload, no network access.** Since v0.0.17 the manifest removes the `INTERNET` permission
+  that ML Kit's `datatransport` dependency merges in, so its diagnostic telemetry can't be sent. Model selection is limited to what's bundled at build
   time or manually placed in assets (see its README's "Getting a model" section) — there is no
   in-app model-download path (that only exists in `android-training-data-collection-app/`).
 - No training-data collection, no review/curation of any kind.
@@ -51,10 +51,12 @@ detection-only.
 ## Deployment
 
 **Published on Google Play** (`applicationId com.github.yuriysemen.platesdetector`) — this is the
-one app of the three that actually has a public listing. It uploads no images or plate text, so
-its Play Store Data Safety declaration is limited to what Google ML Kit collects (App info and
-performance → Diagnostics, Device or other IDs; collected, not shared, required, for Analytics,
-encrypted in transit — see `privacy-policy.md`), and it carries
+one app of the three that actually has a public listing. Since v0.0.17 it has no internet
+permission and transmits nothing, so its Play Store Data Safety declaration is **"No data
+collected"**. (v0.0.16 and older let ML Kit send Google diagnostic data; for those versions the
+form declared App info and performance → Diagnostics / Other app performance data and Device or
+other IDs — collected, not shared, required, Analytics, encrypted in transit. Switch the form to
+"No data collected" only once v0.0.17 is live on Play.) It carries
 none of the account-deletion / ongoing-compliance obligations described in
 [REQ-007](REQ-007-superseded-play-store-compliance.md) (superseded — that document's remaining
 concerns don't apply to this app post-REQ-031, and don't apply to the other two apps because

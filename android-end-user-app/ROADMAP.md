@@ -40,6 +40,7 @@
 - [x] ML Kit text recognizer on cropped plate region
 - [x] OCR result shown in bounding box label
 - [x] OCR always enabled — runs automatically on every detection
+- [x] **Skip crops under 32 px** — small/distant plates gave ML Kit crops below its 32 px minimum (`InputImage width and height should be at least 32!`, dozens per minute in logcat); `PlateOCR` now skips them (`isLargeEnoughForOcr`, unit-tested)
 
 ### Model management
 - [x] Bundled default models (downloaded at build time from GitHub Releases via `model_v*` tag; graceful fallback when no release found)
@@ -69,6 +70,13 @@
       every bundled `.so`. Pinned to `1.4.2` rather than the newer `2.x` line: `litert` and
       `litert-api` 2.x both ship an AndroidManifest with `package="com.google.ai.edge.litert"`,
       which AGP rejects as a duplicate-namespace conflict.
+- [x] **No internet permission** (v0.0.17) — ML Kit's `datatransport` dependency merged `INTERNET`
+      back in and sent Google diagnostic telemetry, so v0.0.16's Data Safety form had to declare
+      it. The manifest now removes `INTERNET` (`tools:node="remove"`); ML Kit's upload attempts fail
+      harmlessly (verified on the SM-A266B, OCR unaffected). Data Safety: "No data collected".
+- [x] **Back camera required** — `uses-feature android.hardware.camera` was `required="false"`,
+      letting Play offer the app to devices without a back camera, where `bindToLifecycle` would
+      crash on launch. Now `required="true"`.
 
 ---
 

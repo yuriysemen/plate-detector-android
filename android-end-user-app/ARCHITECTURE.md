@@ -52,6 +52,7 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   │
   ├─ PlateOCR.recognizePlate()  (if detections not empty and the screen is still alive)
   │     ├─ crop+pad bitmap to detection bounds
+  │     ├─ skip crops under 32 px on either side (ML Kit's minimum input size)
   │     └─ ML Kit TextRecognizer → clean alphanumeric text
   │           (a `closed` flag makes reads after PlateOCR.close() return null quietly —
   │            close() runs on the main thread while the last frame may still be in OCR)
@@ -209,3 +210,14 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 | `OCRResult` | `PlateOCR.kt` | Cleaned plate text + confidence estimate |
 | `CameraCapabilities` | `CameraCapabilities.kt` | Back camera EV range/step and flash presence — drives the Settings camera section (hidden if it has neither) |
 | `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000), `plate_auto_exposure` (default true) |
+
+## Permissions and network
+
+The manifest declares `CAMERA` and requires the back camera (`uses-feature android.hardware.camera`
+with `required="true"`). It removes the `INTERNET` permission that ML Kit's `datatransport`
+dependency merges in (`tools:node="remove"`), so the app cannot open network connections. ML Kit still
+queues its diagnostic events locally and tries to upload them; each attempt fails with a logged
+`SecurityException` in `TransportRuntime.Executor`, which is expected and harmless. OCR works
+offline because the text-recognition model is bundled in the APK. `ACCESS_NETWORK_STATE` (merged
+in, no data access) is kept because `datatransport` schedules its upload job with a network
+constraint, which requires it.
