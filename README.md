@@ -49,7 +49,7 @@ attributable.
 and neither role has write access outside its own area (curators write only `curation/`, `done/`
 and `rejected/`), so no one but an administrator can publish a training set or a model.
 
-The published end-user app is outside this model: it has no accounts and no network access.
+The published end-user app is outside this model: it has no accounts and uploads nothing (only Google ML Kit's own diagnostic telemetry leaves the device).
 
 ## Modules
 
@@ -57,7 +57,7 @@ Every module has its own README with the full description, setup, and design not
 
 | Module | What it is | Why it exists |
 |---|---|---|
-| [`android-end-user-app/`](android-end-user-app/README.md) | The **published** Android app. Real-time on-device plate detection (TFLite YOLO) with ML Kit OCR. Detection-only: no accounts, no storage, no network. | The product itself. Kept deliberately minimal so it can make a strong privacy promise ("collects nothing") and pass Play Store review with trivial data-safety obligations. |
+| [`android-end-user-app/`](android-end-user-app/README.md) | The **published** Android app. Real-time on-device plate detection (TFLite YOLO) with ML Kit OCR. Detection-only: no accounts, no storage, no uploads (ML Kit diagnostic telemetry only). | The product itself. Kept deliberately minimal so it can make a strong privacy promise (no images or plate text leave the device) with a minimal Play Store data-safety declaration. |
 | [`android-training-data-collection-app/`](android-training-data-collection-app/README.md) | Internal Android app that runs the same detector but also captures frames (auto, manual, burst) and uploads them to the cloud on a schedule. | A model is only as good as its data. Collecting other people's plates is a different privacy posture from detecting them, so it lives in a separate, unpublished app. |
 | [`android-training-data-reviewing-app/`](android-training-data-reviewing-app/README.md) | Internal Android app for a human curator to review each uploaded package: accept, reject, and correct bounding boxes. | Auto-labeled data contains mistakes. This is the human-in-the-loop step that turns raw uploads into a trustworthy training set. |
 | [`aws-training-infra/`](aws-training-infra/aws/README.md) | AWS SAM stack: S3, Lambda, API Gateway (IAM-authenticated), Cognito User + Identity Pools, and scoped IAM roles. | The secure backbone between the apps: no static AWS keys in any APK, least-privilege access per role. |
@@ -70,7 +70,7 @@ Every module has its own README with the full description, setup, and design not
 
 - **On-device ML on Android** — camera pipeline, TFLite inference, and OCR running in real time, in
   Kotlin and Jetpack Compose.
-- **Privacy by architecture** — the published app has no network permission at all. Data collection
+- **Privacy by architecture** — the published app uploads nothing of its own; the only network traffic is Google ML Kit's diagnostic telemetry. Data collection
   was split into a separate internal app instead of being hidden behind a setting.
 - **Cloud backend design on AWS** — serverless (Lambda, API Gateway, S3), infrastructure as code
   (SAM), Cognito authentication, and scoped IAM roles per user type.
@@ -122,7 +122,9 @@ possible to switch the model to a larger input.
 
 That experiment did not go well: even at 640×480, recognition already takes a relatively long time
 on a phone, and a larger input made it slower still. So the project did not continue in that
-direction and stays at 640×480 (with 1280×720 kept as a capture option). See
+direction and stays at 640×480 (with 1280×720 kept as a capture option). The end-user app now
+analyses 16:9 frames at 640×360 so the camera picture fills a tall phone screen; the model input
+is letterboxed, so it sees the same pixels per plate. See
 [REQ-042](requirements/REQ-042-done-collection-frame-size-restriction.md) for how frame sizes are
 restricted and recorded.
 
