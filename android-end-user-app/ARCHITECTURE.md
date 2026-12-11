@@ -53,7 +53,10 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   ├─ PlateOCR.recognizePlate()  (if detections not empty and the screen is still alive)
   │     ├─ crop+pad bitmap to detection bounds
   │     ├─ skip crops under 32 px on either side (ML Kit's minimum input size)
-  │     └─ ML Kit TextRecognizer → clean alphanumeric text
+  │     ├─ ML Kit TextRecognizer → raw text (+ cleaned alphanumeric text, for the debug log)
+  │     └─ PlateNumberResolver.resolve(raw) → PlateNumber? (REQ-045)
+  │           (matches UA/EU formats from PlatePatterns, with slot-aware look-alike repair;
+  │            only a resolved number reaches Detection.ocrText and the label)
   │           (a `closed` flag makes reads after PlateOCR.close() return null quietly —
   │            close() runs on the main thread while the last frame may still be in OCR)
   │
@@ -199,6 +202,31 @@ a device on 2026-12-10.
 
 Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecycle event) and `keepScreenOn` is tied to the same flag.
 
+## Plate number resolution (REQ-045)
+
+`plates/` is pure Kotlin with no Android dependencies, so it's covered by `PlateNumberResolverTest`.
+
+- **Catalogue** (`PlatePatterns.ALL`): UA (standard, two-row) and FR, IT, ES, PT, CZ, SK, HU, RO, BG,
+  LT, LV, EE, BE, NL, PL, DE. It holds formats issued, or still on the road, since 2010.
+  `COUNTRY_ORDER` puts UA first.
+- **Normalise:** uppercase, map Cyrillic look-alikes to Latin, and split into tokens. Each token
+  keeps the separator before it, so OCR spacing is kept as "breaks". A band code (`UA`, `PL`, …)
+  gives a country hint. Up to 3 lines are tried in every order, for two-row plates.
+- **Match:** for each pattern and window, each slot keeps a character that already fits, or
+  repairs a look-alike (`8 → B` in a letter slot, `B → 8` in a digit slot, and `L → I`), but only
+  if the result is in that pattern's alphabet. Up to `min(2, slots / 4)` repairs are allowed. Short
+  formats without a region whitelist get none unless the OCR spacing confirms the layout.
+- **Guards against false positives:**
+  - only whole OCR tokens are skipped, plus one stray glued character at either end;
+  - an OCR break where the pattern has none rejects it (or costs extra when it has a whitelist);
+  - `strictRegion` (RO, BG) rejects an unknown region code;
+  - `requireLayout` (DE, PL, SK) needs exactly the pattern's breaks.
+- **Rank:** a weighted score made up of repairs, skipped characters, the region whitelist, the
+  country hint, layout and separator agreement, country order and pattern priority. Lowest wins.
+- **Output:** `PlateOCR` stores the `PlateNumber` on `OCRResult.plate`. The analyzer copies only
+  `plate.formatted` into `Detection.ocrText`, so unresolved text never reaches the label. Debug
+  builds log each resolution as `Plate: '…' <country> <patternId> repairs=… skipped=… region=…`.
+
 ## Key types
 
 | Type | File | Purpose |
@@ -207,7 +235,9 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 | `ModelSpec` | `ModelSpec.kt` | Per-model metadata (id, title, source, conf, origin) |
 | `ModelSource` | `ModelTypes.kt` | Sealed: `Asset(path)`, `FilePath(file)`, `ContentUri(uri)` — only `Asset` is produced here |
 | `CoordFormat` | `ModelTypes.kt` | `XYXY_SCORE_CLASS` or `YXYX_SCORE_CLASS` — how model output columns map |
-| `OCRResult` | `PlateOCR.kt` | Cleaned plate text + confidence estimate |
+| `OCRResult` | `PlateOCR.kt` | Cleaned plate text + confidence estimate + resolved `plate` |
+| `PlateNumber` | `plates/PlateNumberResolver.kt` | Resolved plate: `formatted` (`AA 2345 BC`), `normalized`, `country`, `patternId`, repairs, skipped characters, region check, confidence |
+| `PlatePattern` | `plates/PlatePattern.kt` | One plate format as a layout (`"LL DDDD LL"`: L = letter, D = digit, `[set]`, separators) + allowed letters, optional region whitelist, validity years, matching flags |
 | `CameraCapabilities` | `CameraCapabilities.kt` | Back camera EV range/step and flash presence — drives the Settings camera section (hidden if it has neither) |
 | `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000), `plate_auto_exposure` (default true) |
 

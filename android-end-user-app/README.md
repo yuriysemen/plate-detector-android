@@ -23,7 +23,9 @@ Play Store data-safety declaration. See
 - Real-time plate detection on the live camera feed (on-device TFLite YOLO), throttled to about
   8 frames per second.
 - Bounding-box overlay with confidence score.
-- OCR: reads the plate text with ML Kit and shows it in the box label.
+- OCR: reads the plate text with ML Kit, resolves it against known Ukrainian and EU plate formats
+  (repairing look-alike characters such as `8`↔`B` per format), and shows the formatted number,
+  for example `AA 2345 BC`, in the box label. Text that matches no format isn't shown.
 - Optional beep alert on detection.
 - One bundled model (no model picker). Settings has the confidence threshold and scan interval. Frames
   are always analysed at 640×480.
@@ -52,7 +54,8 @@ Play Store data-safety declaration. See
 
 Single-Activity Jetpack Compose app. Per frame: CameraX `ImageAnalysis` → bitmap conversion and
 rotation → `PlateDetector` (TFLite; letterbox preprocessing, decodes the `[1, N, 6]` YOLO output,
-maps boxes back to image space) → optional `PlateOCR` (ML Kit) on each cropped plate → overlay.
+maps boxes back to image space) → optional `PlateOCR` (ML Kit) on each cropped plate → `PlateNumberResolver` (plate formats) →
+overlay.
 Detection pauses when the app leaves the foreground. Candidate model files are validated before
 they are offered, so an unrelated `.tflite` can never be mistaken for a detector.
 

@@ -1078,10 +1078,13 @@ private fun CameraPreviewWithAnalysis(
                                 if (croppedPlate !== rotated) {
                                     runCatching { croppedPlate.recycle() }
                                 }
-                                if (ocrResult != null) {
+                                // Only a number resolved against a known plate format is
+                                // shown; unresolved OCR text stays in the debug log (REQ-045).
+                                val plate = ocrResult?.plate
+                                if (plate != null) {
                                     detection.copy(
-                                        ocrText = ocrResult.text,
-                                        ocrConfidence = ocrResult.confidence
+                                        ocrText = plate.formatted,
+                                        ocrConfidence = plate.confidence
                                     )
                                 } else {
                                     detection

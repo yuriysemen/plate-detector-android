@@ -6,13 +6,17 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.github.yuriysemen.platesdetector.plates.PlateNumber
+import com.github.yuriysemen.platesdetector.plates.PlateNumberResolver
 import kotlin.math.max
 import kotlin.math.min
 
 data class OCRResult(
     val text: String,
     val confidence: Float,
-    val rawText: String
+    val rawText: String,
+    /** The plate number resolved against known UA/EU formats (REQ-045); null if none matched. */
+    val plate: PlateNumber? = null
 )
 
 class PlateOCR(private val debugLogs: Boolean = false) {
@@ -44,6 +48,7 @@ class PlateOCR(private val debugLogs: Boolean = false) {
 
             val rawText = visionText.text
             val cleanedText = cleanPlateText(rawText)
+            val plate = PlateNumberResolver.resolve(rawText)
 
             // Calculate average confidence from all text blocks
             // ML Kit doesn't provide per-element confidence, so we estimate based on content
@@ -58,12 +63,19 @@ class PlateOCR(private val debugLogs: Boolean = false) {
                 Log.d("PlateOCR", "Raw text: '$rawText'")
                 Log.d("PlateOCR", "Cleaned text: '$cleanedText'")
                 Log.d("PlateOCR", "Confidence: $avgConfidence")
+                Log.d(
+                    "PlateOCR",
+                    if (plate == null) "Plate: unresolved"
+                    else "Plate: '${plate.formatted}' ${plate.country} ${plate.patternId} " +
+                        "repairs=${plate.repairs} skipped=${plate.skippedChars} region=${plate.regionKnown}"
+                )
             }
 
             OCRResult(
                 text = cleanedText,
                 confidence = avgConfidence,
-                rawText = rawText
+                rawText = rawText,
+                plate = plate
             )
         } catch (e: Exception) {
             if (closed) {

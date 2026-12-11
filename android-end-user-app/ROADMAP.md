@@ -40,6 +40,7 @@
 - [x] ML Kit text recognizer on cropped plate region
 - [x] OCR result shown in bounding box label
 - [x] OCR always enabled — runs automatically on every detection
+- [x] **Plate number pattern resolution** (REQ-045): `plates/PlateNumberResolver` matches OCR text against UA and EU formats in use since 2010 (`plates/PlatePatterns`). It repairs look-alike characters by slot (`8 → B` in a letter slot, `B → 8` in a digit slot), only where the result is legal for that format. It uses the OCR's spacing and the country band as evidence. The label shows the formatted number (`AA 2345 BC`), or nothing when unresolved. Unit-tested, and verified on the SM-A266B
 - [x] **Skip crops under 32 px** — small/distant plates gave ML Kit crops below its 32 px minimum (`InputImage width and height should be at least 32!`, dozens per minute in logcat); `PlateOCR` now skips them (`isLargeEnoughForOcr`, unit-tested)
 
 ### Model management
@@ -97,7 +98,8 @@
 
 ### OCR
 - [ ] **OCR confidence filtering** — discard low-confidence reads (ML Kit doesn't expose per-char confidence; heuristic: minimum text length, alphanumeric ratio)
-- [ ] **Plate format validation** — filter OCR output by known regional formats (e.g. `[A-Z]{2}[0-9]{3}[A-Z]{2}`)
+- [ ] **Multi-frame plate voting** — combine resolved readings of the same plate over several frames. A single frame missing one character can still fit another country's format (for example `H9503 KC` read as BG); see REQ-045
+- [ ] **REQ-045 follow-ups** — answer its open questions (EU coverage, UA special/1995 plates, country-priority setting), and verify the UA/BG/RO/PL code lists and Slovakia's 2023 format against official sources
 - [ ] **OCR history / log** — show a scrollable list of recently detected plate texts with timestamps
 
 ### Events / integrations
