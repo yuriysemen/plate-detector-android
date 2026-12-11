@@ -41,6 +41,8 @@ actually published to Google Play).
 ./gradlew :app:connectedAndroidTest
 ```
 
+Release builds run **R8** (`isMinifyEnabled` + `isShrinkResources`) to satisfy Play Console's "DEX code optimization → Obfuscation" check; the mapping file goes into the AAB automatically. Keep rules are in `app/proguard-rules.pro`. ML Kit needed an explicit keep on its `ComponentRegistrar` no-arg constructors: without it, launch crashes in `PlateOCR`. After adding a library or any reflection, launch a **release** build on a device, because debug builds don't run R8.
+
 Signed release builds require env vars: `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ## Model files

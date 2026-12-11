@@ -1,21 +1,17 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 rules for the release build (isMinifyEnabled = true).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# The app's own code uses no reflection or serialization, so it needs no -keep rules; LiteRT (TFLite)
+# ships its own consumer rules. ML Kit needs the one fix below.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# ML Kit discovers its components through Firebase's ComponentDiscovery, which instantiates each
+# registrar named in the manifest reflectively via its no-arg constructor. ML Kit's consumer rules
+# keep the classes but (under R8 full mode, the AGP 9 default) not their constructors, so the
+# registrars fail to load and TextRecognition.getClient() crashes with an NPE inside PlateOCR.
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    public <init>();
+}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep line numbers so Play Console crash traces stay readable (deobfuscated via the mapping file
+# bundled in the AAB), but hide the original source file names.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

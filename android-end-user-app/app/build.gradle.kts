@@ -159,8 +159,8 @@ android {
         applicationId = "com.github.yuriysemen.platesdetector"
         minSdk = 24
         targetSdk = 37
-        versionCode = 19
-        versionName = "0.0.19"
+        versionCode = 20
+        versionName = "0.0.20"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -176,7 +176,10 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: shrink, optimize and obfuscate the DEX (Play Console "DEX code optimization").
+            // The mapping file is packaged into the AAB, so Play deobfuscates crash traces.
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = releaseSigningConfig
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -1,15 +1,15 @@
-# Android delivery build — v0.0.19
+# Android delivery build — v0.0.20
 
 This release contains signed-by-GitHub build artifacts for distributing the Android app.
 
-## What's new since v0.0.18
+## What's new since v0.0.19
 
-### Settings
-- The manual exposure slider is now disabled while **Auto exposure for plates** is on, and the camera ignores the manual value. Your manual value comes back when you turn auto exposure off.
-- Settings now has a back arrow next to the title, so you can return to the camera without the system Back gesture.
+### Smaller, optimized app code
+- Release builds are now shrunk, optimized and obfuscated with R8. This addresses Google Play Console's "DEX code optimization" warning (Obfuscation 0%). Unused code and resources are removed.
+- No visible changes to the app itself.
 
 ## What's included
-- **Android App Bundle (.aab)** for uploading to Google Play Console.
+- **Android App Bundle (.aab)** for uploading to Google Play Console. The R8 mapping file is included in the bundle, so Play Console can deobfuscate crash reports.
 - **Android APK (.apk)** for direct installation on devices.
 
 ## How to use
@@ -18,6 +18,5 @@ This release contains signed-by-GitHub build artifacts for distributing the Andr
 
 ## Notes
 - These artifacts are generated from the tagged commit that created this release.
+- The R8 build was checked on a Samsung SM-A266B: camera, detection, Settings and reading a real plate all work.
 - Plate auto exposure has been checked on a Samsung SM-A266B, but not yet on real plates at night.
-- Plate number formatting has been checked on a Samsung SM-A266B using plate images on a screen.
-- The Settings back arrow and the disabled exposure slider have been checked on a Samsung SM-A266B.
