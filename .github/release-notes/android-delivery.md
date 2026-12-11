@@ -1,8 +1,13 @@
-# Android delivery build — v0.0.15
+# Android delivery build — v0.0.16
 
 This release contains signed-by-GitHub build artifacts for distributing the Android app.
 
 ## What's new since v0.0.14
+
+> v0.0.16 replaces v0.0.15, which Google Play rejected. It contains the same changes, plus the minimum Android version below.
+
+### Minimum Android version
+- The app now needs **Android 7.0 (API 24)** or newer. Before, it ran on Android 6.0 (API 23). Google Play's automatic protection requires API 24 or higher.
 
 ### Simpler camera screen
 - The camera screen now shows only the camera picture. The diagnostic status line (zoom, detection count, latency, model name) is gone.
