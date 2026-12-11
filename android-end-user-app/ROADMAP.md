@@ -22,7 +22,10 @@
 - [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
 - [x] **Plate-aware auto exposure** (REQ-044) — on detection, AE-only `FocusMeteringAction` on the largest plate (re-metered ≤ every 1.5 s, auto-cancels 2 s after plates leave, paused 3 s after a manual tap); "Auto exposure for plates" switch in Settings → Camera, on by default, persisted
 - [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported
-- [x] Fixed analysis resolution — always 640×480 via `ResolutionSelector` (REQ-043); the earlier Default/Low/HD picker was removed from Settings
+- [x] Fixed analysis resolution — always 640×360 via `ResolutionSelector` (REQ-043; 640×480 until 2026-12-11); the earlier Default/Low/HD picker was removed from Settings
+- [x] **16:9 preview + analysis** — both use the same 16:9 aspect strategy, so the picture fills most of a tall screen (4:3 left big black bars) and the analysed frame still equals what's shown
+- [x] **Picture centred below the top bar** — equal black gaps between the menu icon and the picture and below it; the picture no longer slides under the menu
+- [x] **Navigation bar hidden** — immersive mode in `MainActivity`; swipe up from the bottom edge shows it briefly
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind
 
 ### Detection

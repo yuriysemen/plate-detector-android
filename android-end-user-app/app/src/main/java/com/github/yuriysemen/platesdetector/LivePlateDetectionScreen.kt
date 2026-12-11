@@ -23,6 +23,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.MeteringPointFactory
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -582,8 +583,7 @@ private fun LiveDetectionUi(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(WindowInsets.safeDrawing.asPaddingValues())
-                        // Clear the top bar (settings button row: 48dp + 2×8dp padding).
-                        .padding(top = 64.dp)
+                        .padding(top = TOP_BAR_HEIGHT)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -593,197 +593,208 @@ private fun LiveDetectionUi(
                     }
                 }
             } else {
-                // Key by model id to rebind if it ever changes
-                key(spec.id) {
-                    CameraPreviewWithAnalysis(
-                        detector = detector,
-                        plateOCR = plateOCR,
-                        scoreThreshold = spec.conf,
-                        scanIntervalMs = scanIntervalMs,
-                        isDetectionEnabled = detectionEnabled,
-                        onProcessingChanged = { isProcessing = it },
-                        onCameraReady = { cam, factory ->
-                            camera = cam
-                            meteringPointFactory = factory
-                        },
-                        onResult = { dets, w, h, _ ->
-                            val now = SystemClock.elapsedRealtime()
-                            val shouldBeep = dets.isNotEmpty() &&
-                                (!hadDetections || now - lastBeepAt >= 1_000L)
-                            if (shouldBeep) {
-                                runCatching { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
-                                lastBeepAt = now
-                            }
-                            if (!showClassNames && dets.any { it.classId > 0 }) {
-                                onShowClassNamesChange(true)
-                            }
-                            hadDetections = dets.isNotEmpty()
-                            if (plateAutoExposure && dets.isNotEmpty() &&
-                                now - lastManualTapAt >= MANUAL_TAP_GRACE_MS &&
-                                now - lastPlateMeterAt >= PLATE_METER_INTERVAL_MS
-                            ) {
-                                val cam = camera
-                                val factory = meteringPointFactory
-                                val target = plateMeteringTarget(
-                                    dets, w, h,
-                                    overlaySize.width.toFloat(), overlaySize.height.toFloat()
-                                )
-                                if (cam != null && factory != null && target != null) {
-                                    meterExposureOn(cam, factory.createPoint(target.x, target.y))
-                                    lastPlateMeterAt = now
-                                }
-                            }
-                            lastDetections = dets
-                            lastFrameW = w
-                            lastFrameH = h
-                            analysisTick++
-                        }
-                    )
-                }
-
-                // Overlay + gestures
-                Canvas(
+                // The picture sits in the area below the top bar, centred there, so the black gaps
+                // between the bar and the picture and below the picture are equal and the picture
+                // never slides under the menu. Preview, box overlay and gestures share this box,
+                // so their fit-centre mappings still agree.
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .onSizeChanged { overlaySize = it }
-                        .pointerInput(camera) {
-                            // Pinch = camera zoom (centred; no pan — move the phone instead).
-                            detectTransformGestures { _, _, zoomChange, _ ->
-                                val cam = camera ?: return@detectTransformGestures
-                                val zoomState = cam.cameraInfo.zoomState.value
-                                    ?: return@detectTransformGestures
-                                val newRatio = (zoomState.zoomRatio * zoomChange)
-                                    .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
-                                cam.cameraControl.setZoomRatio(newRatio)
-                                onZoomRatioChange(newRatio)
-                            }
-                        }
-                        .pointerInput(camera) {
-                            detectTapGestures(
-                                onDoubleTap = { onZoomRatioChange(1f) }
-                            ) { offset ->
-                                // The preview is fit-centred: a tap on the black bars around
-                                // the picture has nothing to focus on (CameraX drops such
-                                // points), so ignore it — no ring, no plate-AE pause.
-                                if (!isInsideDisplayedFrame(
-                                        offset, lastFrameW, lastFrameH,
-                                        size.width.toFloat(), size.height.toFloat()
-                                    )
-                                ) return@detectTapGestures
-                                val cam = camera ?: return@detectTapGestures
-                                val factory = meteringPointFactory ?: return@detectTapGestures
-                                val point = factory.createPoint(offset.x, offset.y)
-                                val action = FocusMeteringAction.Builder(point)
-                                    .setAutoCancelDuration(3, TimeUnit.SECONDS)
-                                    .build()
-                                cam.cameraControl.startFocusAndMetering(action)
-                                lastManualTapAt = SystemClock.elapsedRealtime()
-                                focusTapOffset = offset
-                                focusTapKey++
-                            }
-                        }
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                        .padding(top = TOP_BAR_VISIBLE_BOTTOM)
                 ) {
-                    if (lastFrameW <= 0 || lastFrameH <= 0) return@Canvas
-
-                    val viewW = size.width
-                    val viewH = size.height
-
-                    // Fit-center mapping (matches PreviewView.ScaleType.FIT_CENTER)
-                    val scale = min(viewW / lastFrameW, viewH / lastFrameH)
-                    val dispW = lastFrameW * scale
-                    val dispH = lastFrameH * scale
-                    val offX = (viewW - dispW) / 2f
-                    val offY = (viewH - dispH) / 2f
-
-                    val stroke = Stroke(width = 3.dp.toPx())
-                    val labelPadding = 4.dp.toPx()
-                    val labelTextSize = 14.dp.toPx()
-
-                    for (det in lastDetections) {
-                        val classColor = classColorFor(det.classId)
-                        val left = offX + det.leftPx * scale
-                        val top = offY + det.topPx * scale
-                        val right = offX + det.rightPx * scale
-                        val bottom = offY + det.bottomPx * scale
-
-                        drawRect(
-                            color = classColor,
-                            topLeft = Offset(left, top),
-                            size = Size(right - left, bottom - top),
-                            style = stroke
+                    // Key by model id to rebind if it ever changes
+                    key(spec.id) {
+                        CameraPreviewWithAnalysis(
+                            detector = detector,
+                            plateOCR = plateOCR,
+                            scoreThreshold = spec.conf,
+                            scanIntervalMs = scanIntervalMs,
+                            isDetectionEnabled = detectionEnabled,
+                            onProcessingChanged = { isProcessing = it },
+                            onCameraReady = { cam, factory ->
+                                camera = cam
+                                meteringPointFactory = factory
+                            },
+                            onResult = { dets, w, h, _ ->
+                                val now = SystemClock.elapsedRealtime()
+                                val shouldBeep = dets.isNotEmpty() &&
+                                    (!hadDetections || now - lastBeepAt >= 1_000L)
+                                if (shouldBeep) {
+                                    runCatching { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
+                                    lastBeepAt = now
+                                }
+                                if (!showClassNames && dets.any { it.classId > 0 }) {
+                                    onShowClassNamesChange(true)
+                                }
+                                hadDetections = dets.isNotEmpty()
+                                if (plateAutoExposure && dets.isNotEmpty() &&
+                                    now - lastManualTapAt >= MANUAL_TAP_GRACE_MS &&
+                                    now - lastPlateMeterAt >= PLATE_METER_INTERVAL_MS
+                                ) {
+                                    val cam = camera
+                                    val factory = meteringPointFactory
+                                    val target = plateMeteringTarget(
+                                        dets, w, h,
+                                        overlaySize.width.toFloat(), overlaySize.height.toFloat()
+                                    )
+                                    if (cam != null && factory != null && target != null) {
+                                        meterExposureOn(cam, factory.createPoint(target.x, target.y))
+                                        lastPlateMeterAt = now
+                                    }
+                                }
+                                lastDetections = dets
+                                lastFrameW = w
+                                lastFrameH = h
+                                analysisTick++
+                            }
                         )
-
-                        val confidenceLabel = "${(det.score * 100).toInt()}%"
-                        val classLabel = if (showClassNames) {
-                            "${classNameFor(det.classId)} $confidenceLabel"
-                        } else {
-                            confidenceLabel
-                        }
-
-                        // Build label with OCR text if available
-                        val label = if (det.ocrText != null && det.ocrText.isNotEmpty()) {
-                            "$classLabel | ${det.ocrText}"
-                        } else {
-                            classLabel
-                        }
-
-                        drawIntoCanvas { canvas ->
-                            labelPaint.textSize = labelTextSize
-                            val textWidth = labelPaint.measureText(label)
-                            val fontMetrics = labelPaint.fontMetrics
-                            val textHeight = fontMetrics.descent - fontMetrics.ascent
-                            val textLeft = left.coerceAtLeast(0f)
-                            val textBoxTop = (top - textHeight - labelPadding * 2)
-                                .coerceAtLeast(0f)
-                            val textBoxBottom = (textBoxTop + textHeight + labelPadding * 2)
-                                .coerceAtMost(viewH)
-                            val textBoxRight = (textLeft + textWidth + labelPadding * 2)
-                                .coerceAtMost(viewW)
-                            val textBaseline = (textBoxTop + labelPadding - fontMetrics.ascent)
-                                .coerceAtMost(viewH)
-
-                            canvas.nativeCanvas.drawRect(
-                                textLeft,
-                                textBoxTop,
-                                textBoxRight,
-                                textBoxBottom,
-                                labelBackgroundPaint
-                            )
-                            canvas.nativeCanvas.drawText(
-                                label,
-                                textLeft + labelPadding,
-                                textBaseline,
-                                labelPaint
-                            )
-                        }
                     }
 
-                    // Focus ring — shown after tap-to-focus, fades out
-                    val ringAlpha = focusRingAlpha.value
-                    if (ringAlpha > 0f) {
-                        val ringRadius = 44.dp.toPx()
-                        val ringStroke = Stroke(width = 2.dp.toPx())
-                        val ringColor = Color.White.copy(alpha = ringAlpha)
-                        drawCircle(
-                            color = ringColor,
-                            radius = ringRadius,
-                            center = focusTapOffset,
-                            style = ringStroke
-                        )
-                        // Corner brackets (Samsung-style)
-                        val bracket = 12.dp.toPx()
-                        val bStroke = Stroke(width = 2.5f.dp.toPx())
-                        val cx = focusTapOffset.x
-                        val cy = focusTapOffset.y
-                        val r = ringRadius
-                        listOf(
-                            Offset(cx - r, cy - r) to Pair(Offset(cx - r + bracket, cy - r), Offset(cx - r, cy - r + bracket)),
-                            Offset(cx + r, cy - r) to Pair(Offset(cx + r - bracket, cy - r), Offset(cx + r, cy - r + bracket)),
-                            Offset(cx - r, cy + r) to Pair(Offset(cx - r + bracket, cy + r), Offset(cx - r, cy + r - bracket)),
-                            Offset(cx + r, cy + r) to Pair(Offset(cx + r - bracket, cy + r), Offset(cx + r, cy + r - bracket))
-                        ).forEach { (corner, lines) ->
-                            drawLine(ringColor, corner, lines.first, strokeWidth = bStroke.width)
-                            drawLine(ringColor, corner, lines.second, strokeWidth = bStroke.width)
+                    // Overlay + gestures
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onSizeChanged { overlaySize = it }
+                            .pointerInput(camera) {
+                                // Pinch = camera zoom (centred; no pan — move the phone instead).
+                                detectTransformGestures { _, _, zoomChange, _ ->
+                                    val cam = camera ?: return@detectTransformGestures
+                                    val zoomState = cam.cameraInfo.zoomState.value
+                                        ?: return@detectTransformGestures
+                                    val newRatio = (zoomState.zoomRatio * zoomChange)
+                                        .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+                                    cam.cameraControl.setZoomRatio(newRatio)
+                                    onZoomRatioChange(newRatio)
+                                }
+                            }
+                            .pointerInput(camera) {
+                                detectTapGestures(
+                                    onDoubleTap = { onZoomRatioChange(1f) }
+                                ) { offset ->
+                                    // The preview is fit-centred: a tap on the black bars around
+                                    // the picture has nothing to focus on (CameraX drops such
+                                    // points), so ignore it — no ring, no plate-AE pause.
+                                    if (!isInsideDisplayedFrame(
+                                            offset, lastFrameW, lastFrameH,
+                                            size.width.toFloat(), size.height.toFloat()
+                                        )
+                                    ) return@detectTapGestures
+                                    val cam = camera ?: return@detectTapGestures
+                                    val factory = meteringPointFactory ?: return@detectTapGestures
+                                    val point = factory.createPoint(offset.x, offset.y)
+                                    val action = FocusMeteringAction.Builder(point)
+                                        .setAutoCancelDuration(3, TimeUnit.SECONDS)
+                                        .build()
+                                    cam.cameraControl.startFocusAndMetering(action)
+                                    lastManualTapAt = SystemClock.elapsedRealtime()
+                                    focusTapOffset = offset
+                                    focusTapKey++
+                                }
+                            }
+                    ) {
+                        if (lastFrameW <= 0 || lastFrameH <= 0) return@Canvas
+
+                        val viewW = size.width
+                        val viewH = size.height
+
+                        // Fit-center mapping (matches PreviewView.ScaleType.FIT_CENTER)
+                        val scale = min(viewW / lastFrameW, viewH / lastFrameH)
+                        val dispW = lastFrameW * scale
+                        val dispH = lastFrameH * scale
+                        val offX = (viewW - dispW) / 2f
+                        val offY = (viewH - dispH) / 2f
+
+                        val stroke = Stroke(width = 3.dp.toPx())
+                        val labelPadding = 4.dp.toPx()
+                        val labelTextSize = 14.dp.toPx()
+
+                        for (det in lastDetections) {
+                            val classColor = classColorFor(det.classId)
+                            val left = offX + det.leftPx * scale
+                            val top = offY + det.topPx * scale
+                            val right = offX + det.rightPx * scale
+                            val bottom = offY + det.bottomPx * scale
+
+                            drawRect(
+                                color = classColor,
+                                topLeft = Offset(left, top),
+                                size = Size(right - left, bottom - top),
+                                style = stroke
+                            )
+
+                            val confidenceLabel = "${(det.score * 100).toInt()}%"
+                            val classLabel = if (showClassNames) {
+                                "${classNameFor(det.classId)} $confidenceLabel"
+                            } else {
+                                confidenceLabel
+                            }
+
+                            // Build label with OCR text if available
+                            val label = if (det.ocrText != null && det.ocrText.isNotEmpty()) {
+                                "$classLabel | ${det.ocrText}"
+                            } else {
+                                classLabel
+                            }
+
+                            drawIntoCanvas { canvas ->
+                                labelPaint.textSize = labelTextSize
+                                val textWidth = labelPaint.measureText(label)
+                                val fontMetrics = labelPaint.fontMetrics
+                                val textHeight = fontMetrics.descent - fontMetrics.ascent
+                                val textLeft = left.coerceAtLeast(0f)
+                                val textBoxTop = (top - textHeight - labelPadding * 2)
+                                    .coerceAtLeast(0f)
+                                val textBoxBottom = (textBoxTop + textHeight + labelPadding * 2)
+                                    .coerceAtMost(viewH)
+                                val textBoxRight = (textLeft + textWidth + labelPadding * 2)
+                                    .coerceAtMost(viewW)
+                                val textBaseline = (textBoxTop + labelPadding - fontMetrics.ascent)
+                                    .coerceAtMost(viewH)
+
+                                canvas.nativeCanvas.drawRect(
+                                    textLeft,
+                                    textBoxTop,
+                                    textBoxRight,
+                                    textBoxBottom,
+                                    labelBackgroundPaint
+                                )
+                                canvas.nativeCanvas.drawText(
+                                    label,
+                                    textLeft + labelPadding,
+                                    textBaseline,
+                                    labelPaint
+                                )
+                            }
+                        }
+
+                        // Focus ring — shown after tap-to-focus, fades out
+                        val ringAlpha = focusRingAlpha.value
+                        if (ringAlpha > 0f) {
+                            val ringRadius = 44.dp.toPx()
+                            val ringStroke = Stroke(width = 2.dp.toPx())
+                            val ringColor = Color.White.copy(alpha = ringAlpha)
+                            drawCircle(
+                                color = ringColor,
+                                radius = ringRadius,
+                                center = focusTapOffset,
+                                style = ringStroke
+                            )
+                            // Corner brackets (Samsung-style)
+                            val bracket = 12.dp.toPx()
+                            val bStroke = Stroke(width = 2.5f.dp.toPx())
+                            val cx = focusTapOffset.x
+                            val cy = focusTapOffset.y
+                            val r = ringRadius
+                            listOf(
+                                Offset(cx - r, cy - r) to Pair(Offset(cx - r + bracket, cy - r), Offset(cx - r, cy - r + bracket)),
+                                Offset(cx + r, cy - r) to Pair(Offset(cx + r - bracket, cy - r), Offset(cx + r, cy - r + bracket)),
+                                Offset(cx - r, cy + r) to Pair(Offset(cx - r + bracket, cy + r), Offset(cx - r, cy + r - bracket)),
+                                Offset(cx + r, cy + r) to Pair(Offset(cx + r - bracket, cy + r), Offset(cx + r, cy + r - bracket))
+                            ).forEach { (corner, lines) ->
+                                drawLine(ringColor, corner, lines.first, strokeWidth = bStroke.width)
+                                drawLine(ringColor, corner, lines.second, strokeWidth = bStroke.width)
+                            }
                         }
                     }
                 }
@@ -931,8 +942,28 @@ private fun DetectingIndicator(analysisTick: Int) {
 // CameraX preview + analysis
 // ------------------------
 
-/** Fixed analysis frame size (the former "Low" option); the setting was removed from Settings. */
-private val ANALYSIS_SIZE = android.util.Size(640, 480)
+/** Height of the camera screen's top bar: the 48dp settings button + 2×8dp vertical padding. */
+private val TOP_BAR_HEIGHT = 64.dp
+
+/**
+ * Where the top bar's visible content (the 24dp menu icon, the status text) ends: 8dp padding +
+ * 12dp of the button's touch margin + the 24dp icon. The picture is centred below this line, so
+ * the gap from the icon to the picture equals the gap from the picture to the screen bottom (the
+ * button's invisible touch area below the icon may overlap the picture's top edge).
+ */
+private val TOP_BAR_VISIBLE_BOTTOM = 44.dp
+
+/**
+ * Fixed analysis frame size, 16:9 to match the preview (see [SIXTEEN_NINE]). Not a setting.
+ * 640×360 keeps the detector input small; the camera may pick the closest larger 16:9 size.
+ */
+private val ANALYSIS_SIZE = android.util.Size(640, 360)
+
+/**
+ * Preview and analysis both use 16:9 so the picture fills most of a tall phone screen (4:3 left
+ * big black bars) while the analysed frame still covers exactly what's on screen.
+ */
+private val SIXTEEN_NINE = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
 
 @Composable
 private fun CameraPreviewWithAnalysis(
@@ -977,16 +1008,20 @@ private fun CameraPreviewWithAnalysis(
             if (!alive.get()) return@Runnable // left before the provider was ready: don't bind
             val cameraProvider = cameraProviderFuture.get()
 
-            val preview = Preview.Builder().build().also {
-                it.surfaceProvider = previewView.surfaceProvider
-            }
+            val preview = Preview.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder().setAspectRatioStrategy(SIXTEEN_NINE).build()
+                )
+                .build()
+                .also { it.surfaceProvider = previewView.surfaceProvider }
 
             val imageAnalysisBuilder = ImageAnalysis.Builder()
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
 
-            // Analysis always runs at Low (640×480): fastest, least memory. Not user-configurable.
+            // Analysis always runs at 640×360 (16:9, same framing as the preview). Not configurable.
             imageAnalysisBuilder.setResolutionSelector(
                 ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(SIXTEEN_NINE)
                     .setResolutionStrategy(
                         ResolutionStrategy(
                             ANALYSIS_SIZE,

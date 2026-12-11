@@ -95,7 +95,12 @@ picker, which has been removed (REQ-043).
 `CameraPreviewWithAnalysis` binds CameraX `Preview` + `ImageAnalysis` to the lifecycle inside a `DisposableEffect`. It exposes the `Camera` object and `MeteringPointFactory` via `onCameraReady` so `LiveDetectionUi` can attach gesture controls without coupling camera setup to UI logic.
 
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
-- Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`)
+- Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`).
+  The preview and this `Canvas` share a `Box` that starts below the top bar's visible content
+  (status-bar inset + `TOP_BAR_VISIBLE_BOTTOM` = 44dp), so the picture is centred with equal black
+  gaps between the menu icon and the picture and below the picture; the top bar overlays it.
+- `MainActivity` hides the system navigation bar (`WindowInsetsControllerCompat`,
+  `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`; re-hidden in `onWindowFocusChanged`). The status bar stays.
 - Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap (`detectTapGestures(onDoubleTap)`) resets to 1×
 - Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring. Taps on the
   black fit-centre bars around the picture are ignored (`isInsideDisplayedFrame()`): CameraX drops
@@ -173,9 +178,12 @@ account/upload section.
   - EV compensation still applies on top of the metering.
   - Verified on device: CameraX logs `updating 3A regions only` with `Result3A(status=0)` about
     every 1.7 s. The target mapping is unit-tested in `PlateMeteringTargetTest`.
-- **Analysis resolution** — fixed at 640×480 (`ANALYSIS_SIZE`, the former "Low" option). It's
-  applied through `ImageAnalysis.Builder` with a `ResolutionSelector` + `ResolutionStrategy`
-  (`FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER`). It isn't user-configurable: the `AnalysisResolution`
+- **Analysis resolution** — fixed at 640×360, 16:9 (`ANALYSIS_SIZE`; was 640×480 4:3 until
+  2026-12-11). It's applied through `ImageAnalysis.Builder` with a `ResolutionSelector` +
+  `ResolutionStrategy` (`FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER`) and the same 16:9
+  `AspectRatioStrategy` (`SIXTEEN_NINE`) as the `Preview`, so both streams share one sensor crop
+  and the analysed frame equals the displayed picture. On a tall phone 16:9 fills most of the
+  screen, where 4:3 left large black bars. The model input is still letterboxed to its own size. It isn't user-configurable: the `AnalysisResolution`
   enum and the Settings picker were removed (REQ-043).
 - **Scan interval** — time between frames analysed (5 s / 2 s / 1 s / ½ s / No delay, default 1 s) persisted in `ModelPrefs` as `scan_interval_ms`; applied per-frame via `rememberUpdatedState`; RadioButton list in `SettingsScreen`; no camera rebind needed
 

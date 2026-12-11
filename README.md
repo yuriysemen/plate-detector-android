@@ -122,7 +122,9 @@ possible to switch the model to a larger input.
 
 That experiment did not go well: even at 640×480, recognition already takes a relatively long time
 on a phone, and a larger input made it slower still. So the project did not continue in that
-direction and stays at 640×480 (with 1280×720 kept as a capture option). See
+direction and stays at 640×480 (with 1280×720 kept as a capture option). The end-user app now
+analyses 16:9 frames at 640×360 so the camera picture fills a tall phone screen; the model input
+is letterboxed, so it sees the same pixels per plate. See
 [REQ-042](requirements/REQ-042-done-collection-frame-size-restriction.md) for how frame sizes are
 restricted and recorded.
 

@@ -139,6 +139,13 @@ its `ModelPrefs` key and getter/setter, and the `key(spec.id, analysisResolution
 gone. An `analysis_resolution` value left on a device by an older install is ignored. Low was
 chosen because it is fastest and uses the least memory.
 
+**Update 2026-12-11 — 16:9.** On a tall phone the 4:3 picture left large black bars, so `Preview`
+and `ImageAnalysis` now both use a 16:9 `AspectRatioStrategy` and analysis runs at **640×360**
+(on the SM-A266B: 1920×1080 preview + 640×360 analysis). Both streams share one sensor crop, so
+the analysed frame still equals the picture on screen. The picture is fit-centred below the top
+bar's visible content, with equal gaps above and below it, and `MainActivity` hides the system
+navigation bar (swipe up to show it briefly).
+
 ### Crash fix found during on-device testing
 
 When the camera screen closed (opening Settings, leaving the app), a frame result already queued

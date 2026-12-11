@@ -8,15 +8,38 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.github.yuriysemen.platesdetector.ui.theme.PlatesDetectorTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideNavigationBar()
         setContent {
             MaterialTheme {
                 LivePlateDetectionScreen()
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android can bring the bar back when the window regains focus (after a dialog, the
+        // permission prompt, returning from another app), so hide it again each time.
+        if (hasFocus) hideNavigationBar()
+    }
+
+    /**
+     * Hides the system navigation bar (the gesture pill or three buttons) so the camera preview
+     * gets the whole screen. A swipe up from the bottom edge shows it briefly over the app, then
+     * it hides again by itself. The status bar stays visible.
+     */
+    private fun hideNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
         }
     }
 }
