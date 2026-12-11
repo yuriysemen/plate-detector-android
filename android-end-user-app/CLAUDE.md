@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Published, detection-only Android app** — real-time on-device license plate detection and OCR.
 Uses a YOLO TFLite model for bounding-box detection and ML Kit for text recognition. It stores
-nothing, uploads nothing, requires no account, and makes no network calls at runtime (see
+nothing, uploads nothing, requires no account, and its own code makes no network calls at runtime (ML Kit sends Google diagnostic telemetry) (see
 [REQ-031](../requirements/REQ-031-done-split-detection-and-training-apps.md)). The
 account/capture/upload pipeline this app used to have now lives entirely in
 [`../android-training-data-collection-app/`](../android-training-data-collection-app/CLAUDE.md), an internal, unpublished counterpart —
@@ -78,7 +78,7 @@ The app is entirely single-Activity Compose. `MainActivity` renders `LivePlateDe
 
 **Processing guard:** detection is disabled when the app is not in the foreground (`ON_STOP`).
 
-**No network, no accounts:** `INTERNET`, `ACCESS_NETWORK_STATE`, and `POST_NOTIFICATIONS` are not declared in the manifest. There is nothing to sign in to and nothing to upload.
+**No uploads, no accounts:** the app's own manifest declares only `CAMERA`. `INTERNET` and `ACCESS_NETWORK_STATE` are merged in by ML Kit's `datatransport` dependency, which sends Google diagnostic telemetry (device/app info, per-installation ID, performance metrics — no images or plate text); this is disclosed in `privacy-policy.md` and the Play Data Safety form. There is nothing to sign in to and nothing to upload.
 
 ## Commit preparation
 

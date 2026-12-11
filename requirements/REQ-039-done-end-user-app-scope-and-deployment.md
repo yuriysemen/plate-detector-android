@@ -36,7 +36,8 @@ and OCR'd plate text overlaid live. Nothing else.
 - **No accounts, no sign-in.**
 - **No storage** of camera frames — nothing is written to disk beyond the selected model file
   itself.
-- **No upload, no runtime network access.** Model selection is limited to what's bundled at build
+- **No upload of app data.** The only network traffic is Google ML Kit's diagnostic telemetry
+  (its `datatransport` dependency merges `INTERNET` into the manifest). Model selection is limited to what's bundled at build
   time or manually placed in assets (see its README's "Getting a model" section) — there is no
   in-app model-download path (that only exists in `android-training-data-collection-app/`).
 - No training-data collection, no review/curation of any kind.
@@ -50,8 +51,10 @@ detection-only.
 ## Deployment
 
 **Published on Google Play** (`applicationId com.github.yuriysemen.platesdetector`) — this is the
-one app of the three that actually has a public listing. Because it collects and transmits
-nothing, its Play Store Data Safety declarations are trivial ("no data collected") and it carries
+one app of the three that actually has a public listing. It uploads no images or plate text, so
+its Play Store Data Safety declaration is limited to what Google ML Kit collects (App info and
+performance → Diagnostics, Device or other IDs; collected, not shared, required, for Analytics,
+encrypted in transit — see `privacy-policy.md`), and it carries
 none of the account-deletion / ongoing-compliance obligations described in
 [REQ-007](REQ-007-superseded-play-store-compliance.md) (superseded — that document's remaining
 concerns don't apply to this app post-REQ-031, and don't apply to the other two apps because
