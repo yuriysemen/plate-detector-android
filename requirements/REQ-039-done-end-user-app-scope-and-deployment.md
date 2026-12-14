@@ -23,8 +23,12 @@ and OCR'd plate text overlaid live. Nothing else.
 
 ## What it does
 
-- Live camera preview (CameraX) → TFLite YOLO detection → ML Kit OCR on each detected box →
-  on-screen overlay.
+- Live full-screen camera preview (CameraX) → TFLite YOLO detection → ML Kit OCR on each detected
+  box → plate-format resolution (UA + EU, REQ-045) → on-screen overlay. A box is green when its
+  number matched a known plate format and red otherwise.
+- A minimal camera screen: a settings button, a `DETECTING...` / `DETECTED` status and a red dot
+  that flashes on each analysed frame (REQ-043).
+- Auto exposure metered on the detected plate, on by default (REQ-044).
 - A single model bundled in the APK. There is no model picker (see REQ-043). Settings has the
   confidence threshold and scan interval, plus exposure and the flashlight. Zoom is done by
   pinching the preview, using the camera's own zoom.
@@ -77,4 +81,5 @@ model-download path.
 ## Key requirements
 
 REQ-001–REQ-006, REQ-013, REQ-016, REQ-017, REQ-019 (original detection/Settings feature work,
-before the split), REQ-031 (the split itself), REQ-030 (release readiness, still active).
+before the split), REQ-031 (the split itself), REQ-030 (release readiness, still active), REQ-043
+(minimal camera overlay), REQ-044 (plate auto exposure), REQ-045 (plate number formats).

@@ -8,9 +8,9 @@ depends_on: REQ-039
 
 ## Summary
 
-The end-user app's camera screen now shows only the preview, the detection boxes, a settings button
-(top-left), a **pulsing red "detecting" dot** (top-right), and a short **detection status** between
-them ("DETECTING..." / "Detected: N items"). The old diagnostic status text and the on-screen
+The end-user app's camera screen now shows only the full-screen preview, the detection boxes, a
+settings button (top-left), a **pulsing red "detecting" dot** (top-right), and a short **detection
+status** between them ("DETECTING..." / "DETECTED"). The old diagnostic status text and the on-screen
 camera controls are gone from the camera screen. Exposure compensation and the flashlight are now in
 **Settings → Camera**. Zoom has no buttons or slider at all. It's pinch-to-zoom using the camera's
 own zoom.
@@ -39,10 +39,10 @@ glance: is detection running?
 - **Added (follow-up request):** a status text centred between the menu button and the dot
   (`detectionStatusText()`):
   - `DETECTING...` while the latest analysed frame has no detections.
-  - `Detected: N items` when it has some, with `1 item` for a single detection.
+  - `DETECTED` when it has at least one detection box, whether or not OCR read the plate text.
+    (Until 2026-12-14 this was `Detected: N items`; see the update below.)
 
-  N is the number of detection boxes in that frame, whether or not OCR read the plate text. The
-  status is shown only while detection is running (permission granted, camera bound, detection
+  The status is shown only while detection is running (permission granted, camera bound, detection
   enabled). It replaces the old diagnostic line with something an end user can read: no zoom,
   latency, or model name. Unit-tested in `DetectionStatusTextTest`.
 - **Fixed:** the "Camera permission required" text is moved down below the top bar. Before, the
@@ -200,7 +200,7 @@ change:
 - The camera screen showed only the settings button and the dot, with no crashes.
 - Settings showed the Camera section, when it still had zoom chips.
 
-The latest build is installed but hasn't been looked at yet: camera pinch-zoom, no zoom in
-Settings, fixed 640×480 analysis, the centre status text, and no model picker. Still to check by
-hand: opening Settings and coming back, the status count matching the plates visible while zoomed,
-double-tap reset, and the flashlight.
+Since then the camera screen has shipped in v0.0.16–v0.0.20 and was used on the SM-A266B: pinch
+zoom, the status text, no model picker, and the Settings round trip. The 2026-12-14 full-screen
+picture and the `DETECTED` status (without a count) were checked on the SM-A266B on a debug build
+and ship in v0.0.21. Not yet checked by hand: double-tap reset and the flashlight.

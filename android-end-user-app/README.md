@@ -29,8 +29,8 @@ Play Store data-safety declaration. See
   for example `AA 2345 BC`, in the box label. Text that matches no format isn't shown.
 - Optional beep alert on detection.
 - One bundled model (no model picker). Settings has the confidence threshold and scan interval. Frames
-  are always analysed at 640×480.
-- Uncluttered camera screen: just the preview, the boxes, a settings button, and a red dot that
+  are always analysed at 640×360 (16:9).
+- Uncluttered camera screen: just the full-screen preview, the boxes, a settings button, and a red dot that
   flashes each time a frame is analysed, and a short status between them: "DETECTING..." or
   "DETECTED".
 - Camera controls: pinch to zoom with the camera's zoom, which helps detect distant plates. Aim by

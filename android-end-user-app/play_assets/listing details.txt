@@ -1,20 +1,23 @@
 App name: Car Plate Detector
-Short description: Detect license plates in real time with a bounding box.
+Short description: Detect and read license plates in real time, fully on your phone.
 Full description: >
-Car Plate Detector is a simple camera-based app that detects vehicle license plates and highlights them on screen. It’s built for quick testing, demos, and experimentation with computer vision on mobile.
+Car Plate Detector finds vehicle license plates in the live camera view, reads the plate number and shows it on screen. Everything runs on your phone: no account, no internet, nothing is stored or uploaded.
 
 WHAT IT DOES
-- Detects license plates in the live camera view
-- Draws a rectangle around each detected plate
-- Plays a beep sound when a plate is detected
+- Detects license plates in the full-screen live camera view
+- Reads the plate number and shows it formatted, for example AA 2345 BC (Ukrainian and EU plate formats)
+- Draws a green box when the number matches a known plate format, red otherwise
+- Sets the camera exposure on the plate, so reflective plates at night aren't washed out
+- Pinch to zoom for distant plates; tap to focus; flashlight and exposure in Settings
+- Optional beep when a plate is detected
+
+PRIVACY
+- Works fully offline: the app has no internet permission
+- No sign-in, no data collected, no camera frames saved
 
 NOTES ON ACCURACY
-Detection quality can vary depending on lighting, camera angle, distance, motion blur, and plate visibility.
-
-ROADMAP
-- OCR (reading the plate text) is planned for a future update.
+Detection and reading quality depend on lighting, camera angle, distance, motion blur and plate visibility.
 
 PERMISSIONS
-- Camera: required to run real-time detection.
-- Audio: used to play the beep notification.
+- Camera: required for real-time detection.
 ---
