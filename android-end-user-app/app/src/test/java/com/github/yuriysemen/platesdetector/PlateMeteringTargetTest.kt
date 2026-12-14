@@ -24,10 +24,14 @@ class PlateMeteringTargetTest {
     }
 
     @Test
-    fun accountsForFitCenterLetterbox() {
-        // 480x640 frame into a 1080x2340 view: scale 2.25, 720x... -> height 1440, offY = 450.
-        val p = plateMeteringTarget(listOf(det(0f, 0f, 480f, 640f)), 480, 640, 1080f, 2340f)!!
+    fun accountsForFillCenterCrop() {
+        // 360x640 frame into a 1080x2400 view: scale max(3, 3.75) = 3.75 -> picture 1350x2400,
+        // offX = -135 (sides cropped), offY = 0.
+        val p = plateMeteringTarget(listOf(det(0f, 0f, 360f, 640f)), 360, 640, 1080f, 2400f)!!
         assertEquals(540f, p.x, 0.01f)
-        assertEquals(450f + 720f, p.y, 0.01f)
+        assertEquals(1200f, p.y, 0.01f)
+        val q = plateMeteringTarget(listOf(det(100f, 100f, 120f, 120f)), 360, 640, 1080f, 2400f)!!
+        assertEquals(-135f + 110f * 3.75f, q.x, 0.01f)
+        assertEquals(110f * 3.75f, q.y, 0.01f)
     }
 }

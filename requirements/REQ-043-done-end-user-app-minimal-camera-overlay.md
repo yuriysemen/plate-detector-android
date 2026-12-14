@@ -146,6 +146,14 @@ the analysed frame still equals the picture on screen. The picture is fit-centre
 bar's visible content, with equal gaps above and below it, and `MainActivity` hides the system
 navigation bar (swipe up to show it briefly).
 
+**Update 2026-12-14 — full-screen picture.** The preview now fills the whole screen edge to edge
+(`PreviewView.ScaleType.FILL_CENTER`, under the status bar), and the menu button, status text and
+red dot are drawn over the picture on a soft dark gradient. `TOP_BAR_VISIBLE_BOTTOM` is gone. The
+overlay, `plateMeteringTarget()` and `isInsideDisplayedFrame()` switched to the fill-centre mapping
+(`max` scale). Trade-off: on a 20:9 phone about 10% of each side of the 16:9 frame is cropped off
+screen; the detector still analyses the full frame, so a plate there beeps without a visible box.
+Verified on the SM-A266B (debug build).
+
 ### Crash fix found during on-device testing
 
 When the camera screen closed (opening Settings, leaving the app), a frame result already queued

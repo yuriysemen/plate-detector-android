@@ -18,20 +18,20 @@
 - [x] Live camera preview (CameraX, back camera)
 - [x] Processing guard: pauses when app goes to background
 - [x] Pinch-to-zoom with camera zoom (`detectTransformGestures` → `setZoomRatio`; REQ-043) — the only zoom control (no buttons/slider); double-tap resets to 1×; zoom survives the Settings round-trip. Camera zoom (not screen magnification) so distant plates get real detail at the 640×480 analysis size and the count matches the screen. A screen zoom + drag-pan variant was tried and dropped for that reason
-- [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring; taps on the black bars around the fit-centred picture are ignored (`isInsideDisplayedFrame()`, unit-tested)
+- [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring; `isInsideDisplayedFrame()` guards taps off the picture (unit-tested)
 - [x] Torch toggle — Flashlight switch in Settings → Camera; lit only while detection runs (off in background / in Settings); hidden when no flash unit
 - [x] **Plate-aware auto exposure** (REQ-044) — on detection, AE-only `FocusMeteringAction` on the largest plate (re-metered ≤ every 1.5 s, auto-cancels 2 s after plates leave, paused 3 s after a manual tap); "Auto exposure for plates" switch in Settings → Camera, on by default, persisted
 - [x] Exposure compensation — EV slider in Settings → Camera; reads `ExposureState` range; shows computed EV value; hidden when unsupported; disabled ("Exposure: Auto", EV 0 applied) while plate auto exposure is on (v0.0.19, verified on the SM-A266B)
 - [x] Fixed analysis resolution — always 640×360 via `ResolutionSelector` (REQ-043; 640×480 until 2026-12-11); the earlier Default/Low/HD picker was removed from Settings
 - [x] **16:9 preview + analysis** — both use the same 16:9 aspect strategy, so the picture fills most of a tall screen (4:3 left big black bars) and the analysed frame still equals what's shown
-- [x] **Picture centred below the top bar** — equal black gaps between the menu icon and the picture and below it; the picture no longer slides under the menu
+- [x] **Full-screen picture** (2026-12-14) — the preview fills the whole screen edge to edge (`FILL_CENTER`, under the status bar, centre-cropped); the menu, status text and red dot are drawn over it on a dark gradient. Replaces "picture centred below the top bar". Verified on the SM-A266B
 - [x] **Navigation bar hidden** — immersive mode in `MainActivity`; swipe up from the bottom edge shows it briefly
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind
 
 ### Detection
 - [x] TFLite YOLO inference on each camera frame (~8 fps)
 - [x] Letterbox preprocessing (aspect-ratio-preserving resize with black padding)
-- [x] Bounding box overlay (fit-center coordinate mapping)
+- [x] Bounding box overlay (fill-center coordinate mapping)
 - [x] Confidence threshold slider (per model, persisted in prefs)
 - [x] Beep on detection
 - [x] **Duplicate suppression** (REQ-043) — the exported model pads its fixed `[1, 300, 6]` output by repeating the top detection instead of zeroing unused rows (on device: 1 plate → 43 identical rows → "Detected: 49 items" with 3 boxes visible). `suppressDuplicates()` in `PlateDetector.kt` drops exact repeats and same-class boxes with IoU ≥ 0.7 to a higher-scoring one (unit-tested)

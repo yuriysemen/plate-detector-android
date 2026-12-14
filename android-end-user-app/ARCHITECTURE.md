@@ -99,16 +99,20 @@ picker, which has been removed (REQ-043).
 `CameraPreviewWithAnalysis` binds CameraX `Preview` + `ImageAnalysis` to the lifecycle inside a `DisposableEffect`. It exposes the `Camera` object and `MeteringPointFactory` via `onCameraReady` so `LiveDetectionUi` can attach gesture controls without coupling camera setup to UI logic.
 
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
-- Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`).
-  The preview and this `Canvas` share a `Box` that starts below the top bar's visible content
-  (status-bar inset + `TOP_BAR_VISIBLE_BOTTOM` = 44dp), so the picture is centred with equal black
-  gaps between the menu icon and the picture and below the picture; the top bar overlays it.
+- Bounding box + label rendering (fill-center coordinate mapping, `scale = max(viewW/frameW,
+  viewH/frameH)`, matches `PreviewView.ScaleType.FILL_CENTER`).
+  The preview and this `Canvas` share a full-screen `Box` (edge to edge, under the status bar), so
+  the picture fills the whole screen, centre-cropped: on a 20:9 phone about 10% of the 16:9 frame's
+  width is cut off on each side. The top bar (menu, status text, red dot) is drawn over the
+  picture, on a soft black-to-transparent gradient so the white content stays readable. The
+  detector still sees the whole frame, so a plate in a cropped-off strip is counted and beeps but
+  its box falls off screen.
 - `MainActivity` hides the system navigation bar (`WindowInsetsControllerCompat`,
   `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`; re-hidden in `onWindowFocusChanged`). The status bar stays.
 - Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap (`detectTapGestures(onDoubleTap)`) resets to 1×
-- Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring. Taps on the
-  black fit-centre bars around the picture are ignored (`isInsideDisplayedFrame()`): CameraX drops
-  such points, so they'd only draw a ring and pause plate auto exposure for nothing. Outside a tap,
+- Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring. `isInsideDisplayedFrame()`
+  (same fill-centre mapping) guards against taps off the picture; with the full-screen picture every
+  tap inside the view counts. Outside a tap,
   focus is CameraX's default continuous AF (the app never sets an AF mode).
 
 **Zoom is the camera's own zoom** (REQ-043). It's centred and there's no pan: you aim by moving
@@ -170,7 +174,7 @@ account/upload section.
     the manual EV is kept and re-applied when it's turned off.
 - **Plate-aware auto exposure** ([REQ-044](../requirements/REQ-044-done-end-user-app-plate-auto-exposure.md)) —
   this runs in `onResult`. When a frame has detections, `plateMeteringTarget()` takes the centre of
-  the **largest** detection and maps it through the fit-center transform into preview-view
+  the **largest** detection and maps it through the fill-center transform into preview-view
   coordinates. The view size comes from the overlay's `onSizeChanged`. `meterExposureOn()` then
   sends `FocusMeteringAction(point, FLAG_AE)` with a 2 s auto-cancel. It's AE only: refocusing
   every 1.5 s would make the image hunt. The action is skipped if `isFocusMeteringSupported()` is
@@ -186,9 +190,9 @@ account/upload section.
 - **Analysis resolution** — fixed at 640×360, 16:9 (`ANALYSIS_SIZE`; was 640×480 4:3 until
   2026-12-11). It's applied through `ImageAnalysis.Builder` with a `ResolutionSelector` +
   `ResolutionStrategy` (`FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER`) and the same 16:9
-  `AspectRatioStrategy` (`SIXTEEN_NINE`) as the `Preview`, so both streams share one sensor crop
-  and the analysed frame equals the displayed picture. On a tall phone 16:9 fills most of the
-  screen, where 4:3 left large black bars. The model input is still letterboxed to its own size. It isn't user-configurable: the `AnalysisResolution`
+  `AspectRatioStrategy` (`SIXTEEN_NINE`) as the `Preview`, so both streams share one sensor crop.
+  The preview is shown full-screen and centre-cropped, so the analysed frame is slightly wider than
+  what's visible on a tall phone. The model input is still letterboxed to its own size. It isn't user-configurable: the `AnalysisResolution`
   enum and the Settings picker were removed (REQ-043).
 - **Scan interval** — time between frames analysed (5 s / 2 s / 1 s / ½ s / No delay, default 1 s) persisted in `ModelPrefs` as `scan_interval_ms`; applied per-frame via `rememberUpdatedState`; RadioButton list in `SettingsScreen`; no camera rebind needed
 

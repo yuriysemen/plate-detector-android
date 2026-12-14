@@ -40,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -60,7 +61,7 @@ import java.util.concurrent.TimeUnit
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.min
+import kotlin.math.max
 import androidx.core.content.edit
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -595,16 +596,10 @@ private fun LiveDetectionUi(
                     }
                 }
             } else {
-                // The picture sits in the area below the top bar, centred there, so the black gaps
-                // between the bar and the picture and below the picture are equal and the picture
-                // never slides under the menu. Preview, box overlay and gestures share this box,
-                // so their fit-centre mappings still agree.
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                        .padding(top = TOP_BAR_VISIBLE_BOTTOM)
-                ) {
+                // The picture fills the whole screen edge to edge (centre-cropped, under the status
+                // bar); the top bar is drawn over it. Preview, box overlay and gestures share this
+                // box, so their fill-centre mappings agree.
+                Box(modifier = Modifier.fillMaxSize()) {
                     // Key by model id to rebind if it ever changes
                     key(spec.id) {
                         CameraPreviewWithAnalysis(
@@ -674,9 +669,8 @@ private fun LiveDetectionUi(
                                 detectTapGestures(
                                     onDoubleTap = { onZoomRatioChange(1f) }
                                 ) { offset ->
-                                    // The preview is fit-centred: a tap on the black bars around
-                                    // the picture has nothing to focus on (CameraX drops such
-                                    // points), so ignore it — no ring, no plate-AE pause.
+                                    // The preview fills the view, so every tap is on the picture;
+                                    // the check stays as a guard (CameraX drops points outside).
                                     if (!isInsideDisplayedFrame(
                                             offset, lastFrameW, lastFrameH,
                                             size.width.toFloat(), size.height.toFloat()
@@ -700,8 +694,9 @@ private fun LiveDetectionUi(
                         val viewW = size.width
                         val viewH = size.height
 
-                        // Fit-center mapping (matches PreviewView.ScaleType.FIT_CENTER)
-                        val scale = min(viewW / lastFrameW, viewH / lastFrameH)
+                        // Fill-center mapping (matches PreviewView.ScaleType.FILL_CENTER); boxes
+                        // in the cropped-off margins land off screen.
+                        val scale = max(viewW / lastFrameW, viewH / lastFrameH)
                         val dispW = lastFrameW * scale
                         val dispH = lastFrameH * scale
                         val offX = (viewW - dispW) / 2f
@@ -802,11 +797,18 @@ private fun LiveDetectionUi(
                 }
             }
 
-            // Top bar: settings (left) and the "detecting" indicator (right). Zoom, exposure and
-            // torch are in Settings; there's deliberately no stats/model text over the preview.
+            // Top bar: settings (left) and the "detecting" indicator (right), drawn over the
+            // picture. Zoom, exposure and torch are in Settings; there's deliberately no
+            // stats/model text over the preview. A soft dark gradient keeps the white icon and
+            // text readable over bright scenes.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+                        )
+                    )
                     .padding(WindowInsets.safeDrawing.asPaddingValues())
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -858,7 +860,7 @@ private const val PLATE_METER_AUTO_CANCEL_S = 2L
 private const val MANUAL_TAP_GRACE_MS = 3_000L
 
 /**
- * Where to meter: the centre of the largest detection, in preview-view coordinates (fit-center
+ * Where to meter: the centre of the largest detection, in preview-view coordinates (fill-center
  * mapping, same as the overlay). Null if there's nothing usable yet.
  */
 internal fun plateMeteringTarget(
@@ -870,7 +872,7 @@ internal fun plateMeteringTarget(
 ): Offset? {
     if (detections.isEmpty() || frameW <= 0 || frameH <= 0 || viewW <= 0f || viewH <= 0f) return null
     val largest = detections.maxBy { (it.rightPx - it.leftPx) * (it.bottomPx - it.topPx) }
-    val scale = min(viewW / frameW, viewH / frameH)
+    val scale = max(viewW / frameW, viewH / frameH)
     val offX = (viewW - frameW * scale) / 2f
     val offY = (viewH - frameH * scale) / 2f
     val cx = (largest.leftPx + largest.rightPx) / 2f
@@ -879,8 +881,9 @@ internal fun plateMeteringTarget(
 }
 
 /**
- * Whether [point] (view px) lies on the camera picture rather than on the black bars around it,
- * using the same fit-centre mapping as the preview and the box overlay. Before the first analysed
+ * Whether [point] (view px) lies on the camera picture, using the same fill-centre mapping as the
+ * preview and the box overlay. With fill-centre the picture covers the whole view, so this is true
+ * for any point inside the view. Before the first analysed
  * frame the picture size is unknown, so every point counts as inside.
  */
 internal fun isInsideDisplayedFrame(
@@ -891,7 +894,7 @@ internal fun isInsideDisplayedFrame(
     viewH: Float
 ): Boolean {
     if (frameW <= 0 || frameH <= 0 || viewW <= 0f || viewH <= 0f) return true
-    val scale = min(viewW / frameW, viewH / frameH)
+    val scale = max(viewW / frameW, viewH / frameH)
     val offX = (viewW - frameW * scale) / 2f
     val offY = (viewH - frameH * scale) / 2f
     return point.x in offX..(offX + frameW * scale) && point.y in offY..(offY + frameH * scale)
@@ -948,14 +951,6 @@ private fun DetectingIndicator(analysisTick: Int) {
 private val TOP_BAR_HEIGHT = 64.dp
 
 /**
- * Where the top bar's visible content (the 24dp menu icon, the status text) ends: 8dp padding +
- * 12dp of the button's touch margin + the 24dp icon. The picture is centred below this line, so
- * the gap from the icon to the picture equals the gap from the picture to the screen bottom (the
- * button's invisible touch area below the icon may overlap the picture's top edge).
- */
-private val TOP_BAR_VISIBLE_BOTTOM = 44.dp
-
-/**
  * Fixed analysis frame size, 16:9 to match the preview (see [SIXTEEN_NINE]). Not a setting.
  * 640×360 keeps the detector input small; the camera may pick the closest larger 16:9 size.
  */
@@ -991,7 +986,7 @@ private fun CameraPreviewWithAnalysis(
 
     val previewView = remember {
         PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FIT_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
 
