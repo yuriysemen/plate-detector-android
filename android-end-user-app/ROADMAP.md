@@ -32,6 +32,7 @@
 - [x] TFLite YOLO inference on each camera frame (~8 fps)
 - [x] Letterbox preprocessing (aspect-ratio-preserving resize with black padding)
 - [x] Bounding box overlay (fill-center coordinate mapping)
+- [x] **Box colour by plate pattern** (2026-12-14) — green when the OCR number resolved against a UA/EU plate format (REQ-045), red otherwise (`plateBoxColor()`, unit-tested); replaces per-class colours
 - [x] Confidence threshold slider (per model, persisted in prefs)
 - [x] Beep on detection
 - [x] **Duplicate suppression** (REQ-043) — the exported model pads its fixed `[1, 300, 6]` output by repeating the top detection instead of zeroing unused rows (on device: 1 plate → 43 identical rows → "Detected: 49 items" with 3 boxes visible). `suppressDuplicates()` in `PlateDetector.kt` drops exact repeats and same-class boxes with IoU ≥ 0.7 to a higher-scoring one (unit-tested)
@@ -52,7 +53,7 @@
 - [x] Settings screen (confidence slider, scan interval slider, Camera section: exposure / flashlight); back arrow next to the title (v0.0.19, verified on the SM-A266B)
 - [x] **Crash fix — beep after release** — a frame result still queued when the camera screen closed (opening Settings / leaving the app) reached the released `ToneGenerator` → `RuntimeException: Method called after release()`. Late analysis callbacks are now dropped after dispose (`alive` flag) and the beep is `runCatching`-guarded
 - [x] **Minimal camera overlay** (REQ-043) — removed the top status text (zoom × detections × latency, model name/source); added a red "detecting" dot top-right, level with the settings button, that flashes light red → fades to dark red on every actually analysed frame (stays dark if analysis stalls); removed the bottom zoom buttons (zoom is pinch-only now), moved the EV slider and the top torch button into Settings
-- [x] **Top-bar detection status** (REQ-043) — centred between the menu button and the dot: `DETECTING...` while nothing is found, `Detected: N items` when the latest analysed frame has detections
+- [x] **Top-bar detection status** (REQ-043) — centred between the menu button and the dot: `DETECTING...` while nothing is found, `DETECTED` when the latest analysed frame has detections (no count since 2026-12-14; was `Detected: N items`)
 - [x] "No models" error screen — Retry only; no accounts to sign into (REQ-031)
 - [x] **Settings only on user tap** — routing flags are plain `remember`, so an app restored after process death reopens on the camera, not on Settings (older v0.0.x builds also opened Settings on first run for the now-removed model picker)
 - [x] **OCR use-after-close fix** — a frame still in OCR when the camera screen closed hit the closed ML Kit recognizer ("This detector is already closed!"); `PlateOCR` now has a `closed` flag and the analyzer skips OCR once the screen has left

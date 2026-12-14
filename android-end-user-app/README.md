@@ -22,7 +22,8 @@ Play Store data-safety declaration. See
 
 - Real-time plate detection on the live camera feed (on-device TFLite YOLO), throttled to about
   8 frames per second.
-- Bounding-box overlay with confidence score.
+- Bounding-box overlay with confidence score: green when the plate number matches a known plate
+  format, red otherwise.
 - OCR: reads the plate text with ML Kit, resolves it against known Ukrainian and EU plate formats
   (repairing look-alike characters such as `8`↔`B` per format), and shows the formatted number,
   for example `AA 2345 BC`, in the box label. Text that matches no format isn't shown.
@@ -31,7 +32,7 @@ Play Store data-safety declaration. See
   are always analysed at 640×480.
 - Uncluttered camera screen: just the preview, the boxes, a settings button, and a red dot that
   flashes each time a frame is analysed, and a short status between them: "DETECTING..." or
-  "Detected: N items".
+  "DETECTED".
 - Camera controls: pinch to zoom with the camera's zoom, which helps detect distant plates. Aim by
   moving the phone. Double-tap resets the zoom, and tap focuses. Exposure compensation and the flashlight are in Settings
   (back arrow top-left returns to the camera).

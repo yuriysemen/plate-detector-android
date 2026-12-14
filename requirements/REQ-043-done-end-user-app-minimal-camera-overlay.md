@@ -154,6 +154,10 @@ overlay, `plateMeteringTarget()` and `isInsideDisplayedFrame()` switched to the 
 screen; the detector still analyses the full frame, so a plate there beeps without a visible box.
 Verified on the SM-A266B (debug build).
 
+**Update 2026-12-14 — status without a count.** The status now reads `DETECTING...` / `DETECTED`.
+The `Detected: N items` count was dropped at the user's request: a number on screen invites the
+question "what is that?" when it doesn't obviously match the boxes.
+
 ### Crash fix found during on-device testing
 
 When the camera screen closed (opening Settings, leaving the app), a frame result already queued

@@ -99,7 +99,11 @@ picker, which has been removed (REQ-043).
 `CameraPreviewWithAnalysis` binds CameraX `Preview` + `ImageAnalysis` to the lifecycle inside a `DisposableEffect`. It exposes the `Camera` object and `MeteringPointFactory` via `onCameraReady` so `LiveDetectionUi` can attach gesture controls without coupling camera setup to UI logic.
 
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
-- Bounding box + label rendering (fill-center coordinate mapping, `scale = max(viewW/frameW,
+- Bounding box + label rendering. Each box is coloured by `plateBoxColor()`: **green**
+  (`PLATE_MATCHED_COLOR`) when the detection's OCR number resolved against a plate pattern
+  (REQ-045; `ocrText` is set only then), **red** (`PLATE_UNMATCHED_COLOR`) when nothing was read or
+  it matched no format. Evaluated per frame, so a hard-to-read plate can flip between the two.
+  (Boxes used to be coloured by class id.) Mapping is fill-center coordinate mapping, `scale = max(viewW/frameW,
   viewH/frameH)`, matches `PreviewView.ScaleType.FILL_CENTER`).
   The preview and this `Canvas` share a full-screen `Box` (edge to edge, under the status bar), so
   the picture fills the whole screen, centre-cropped: on a 20:9 phone about 10% of the 16:9 frame's
@@ -133,9 +137,9 @@ The camera screen is deliberately bare ([REQ-043](../requirements/REQ-043-done-e
 nothing but the preview, the box overlay, and a top bar with three items:
 - **Settings button** (hamburger, top-left) — opens `SettingsScreen`
 - **Detection status** (centre, between the two) — `detectionStatusText(lastDetections.size)`:
-  `DETECTING...` while scanning with nothing found in the latest analysed frame, and
-  `Detected: N items` (`1 item` when singular) when that frame has detections. N counts detection
-  boxes whether or not OCR read the plate text. Shown only while detection runs (permission
+  `DETECTING...` while scanning with nothing found in the latest analysed frame, and `DETECTED`
+  when that frame has detections. There's no count (it was `Detected: N items` until 2026-12-14):
+  a number that doesn't obviously match the boxes on screen only raises "what is that?". Shown only while detection runs (permission
   granted, camera bound, detection enabled), in white `titleMedium` SemiBold.
 - **Detecting indicator** (top-right, same row and 48dp footprint as the settings button) — a 14dp
   red dot (`DetectingIndicator`) driven by real analysis, not a free-running animation: every

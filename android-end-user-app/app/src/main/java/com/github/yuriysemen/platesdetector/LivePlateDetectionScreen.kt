@@ -275,10 +275,18 @@ private val cocoClassNames = listOf(
 private fun classNameFor(classId: Int): String =
     cocoClassNames.getOrNull(classId) ?: "class $classId"
 
-private fun classColorFor(classId: Int): Color {
-    val hue = (classId * 37) % 360
-    return Color.hsv(hue.toFloat(), 0.85f, 0.95f)
-}
+/** Box colour when the plate's number was read and matches a known plate format (REQ-045). */
+internal val PLATE_MATCHED_COLOR = Color(0xFF00E676)
+
+/** Box colour when the number wasn't read or doesn't match any known plate format. */
+internal val PLATE_UNMATCHED_COLOR = Color(0xFFFF1744)
+
+/**
+ * Green if this detection's OCR text resolved against a plate pattern, red otherwise. `ocrText` is
+ * set only for a resolved number (unresolved OCR text never reaches the detection).
+ */
+internal fun plateBoxColor(det: Detection): Color =
+    if (!det.ocrText.isNullOrEmpty()) PLATE_MATCHED_COLOR else PLATE_UNMATCHED_COLOR
 
 // ------------------------
 // Public entry composable
@@ -707,14 +715,14 @@ private fun LiveDetectionUi(
                         val labelTextSize = 14.dp.toPx()
 
                         for (det in lastDetections) {
-                            val classColor = classColorFor(det.classId)
+                            val boxColor = plateBoxColor(det)
                             val left = offX + det.leftPx * scale
                             val top = offY + det.topPx * scale
                             val right = offX + det.rightPx * scale
                             val bottom = offY + det.bottomPx * scale
 
                             drawRect(
-                                color = classColor,
+                                color = boxColor,
                                 topLeft = Offset(left, top),
                                 size = Size(right - left, bottom - top),
                                 style = stroke
@@ -915,13 +923,11 @@ private fun meterExposureOn(camera: Camera, point: androidx.camera.core.Metering
 
 /**
  * Top-bar status: "DETECTING..." while scanning with nothing found in the latest analysed frame,
- * "Detected: N item(s)" when that frame has detections (plate boxes, read or not).
+ * "DETECTED" when that frame has detections. No count: a number invites "what are those?" when
+ * the boxes on screen don't obviously add up to it.
  */
-internal fun detectionStatusText(detectionCount: Int): String = when {
-    detectionCount <= 0 -> "DETECTING..."
-    detectionCount == 1 -> "Detected: 1 item"
-    else -> "Detected: $detectionCount items"
-}
+internal fun detectionStatusText(detectionCount: Int): String =
+    if (detectionCount <= 0) "DETECTING..." else "DETECTED"
 
 /**
  * Red dot tied to real frame analysis: each time a frame finishes analysis ([analysisTick]

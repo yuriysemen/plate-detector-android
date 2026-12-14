@@ -188,7 +188,8 @@ For each candidate pattern:
 
 1. `PlateOCR.recognizePlate()` calls the resolver. `OCRResult` gains a `plate: PlateNumber?`
    field.
-2. The overlay label shows `plate.formatted` when the number is resolved. If it isn't resolved,
+2. The overlay label shows `plate.formatted` when the number is resolved (since 2026-12-14 the
+   box is also drawn green then, red otherwise — `plateBoxColor()`). If it isn't resolved,
    the label shows nothing extra. Showing the raw text in a muted style is an open question.
 3. Resolution runs on the analysis thread, and its cost must be small next to the OCR call itself
    (target < 1 ms per plate).

@@ -8,8 +8,8 @@ class DetectionStatusTextTest {
     fun noDetectionsShowsDetecting() = assertEquals("DETECTING...", detectionStatusText(0))
 
     @Test
-    fun oneDetectionIsSingular() = assertEquals("Detected: 1 item", detectionStatusText(1))
+    fun oneDetectionShowsDetected() = assertEquals("DETECTED", detectionStatusText(1))
 
     @Test
-    fun manyDetectionsArePlural() = assertEquals("Detected: 5 items", detectionStatusText(5))
+    fun manyDetectionsShowNoCount() = assertEquals("DETECTED", detectionStatusText(5))
 }
