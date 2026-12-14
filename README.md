@@ -17,21 +17,7 @@ curators review, and a small number of administrators own the resulting dataset 
 
 ## How the pieces fit
 
-```mermaid
-flowchart TD
-    C["<b>Collection app</b><br/>android-training-data-collection-app<br/>(internal)"]
-    A[("<b>AWS backend</b><br/>aws-training-infra<br/>S3 · Lambda · Cognito")]
-    R["<b>Reviewing app</b><br/>android-training-data-reviewing-app<br/>(internal)"]
-    D[("<b>Verified dataset</b><br/>datasets")]
-    T["<b>Model training</b><br/>training · experiments<br/>(Python · YOLO)"]
-    U["<b>End-user app</b><br/>android-end-user-app<br/>(published on Google Play)"]
-
-    C -->|"upload frames"| A
-    A <-->|"review and correct"| R
-    A -->|"curated packages"| D
-    D --> T
-    T -->|"TFLite model"| U
-```
+![Car Plate Detector — end-to-end ML pipeline: collection app → AWS backend ⇄ reviewing app → verified dataset → model training → end-user app](docs/architecture.svg)
 
 ## Who does what
 
