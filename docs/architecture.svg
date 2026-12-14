@@ -46,7 +46,6 @@
   <rect x="120" y="480" width="240" height="110" rx="12" fill="#cffafe" stroke="#0e7490" stroke-width="2"/>
   <text x="240" y="518" text-anchor="middle" font-size="20" font-weight="bold" fill="#164e63">End-user app</text>
   <text x="240" y="546" text-anchor="middle" font-size="14" fill="#155e75">published on Google Play</text>
-  <text x="240" y="566" text-anchor="middle" font-size="14" fill="#155e75">(Ukraine)</text>
 
   <!-- Roles legend -->
   <rect x="840" y="480" width="240" height="110" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
