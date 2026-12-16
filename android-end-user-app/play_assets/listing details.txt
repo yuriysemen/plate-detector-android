@@ -8,8 +8,9 @@ WHAT IT DOES
 - Reads the plate number and shows it formatted, for example AA 2345 BC (Ukrainian and EU plate formats)
 - Draws a green box when the number matches a known plate format, red otherwise
 - Sets the camera exposure on the plate, so reflective plates at night aren't washed out
-- Pinch to zoom for distant plates; tap to focus; flashlight and exposure in Settings
-- Optional beep when a plate is detected
+- Pinch to zoom for distant plates; tap to focus
+- Beeps when a plate is detected (uses the media volume)
+- Settings: detection confidence, scan interval, flashlight and exposure
 
 PRIVACY
 - Works fully offline: the app has no internet permission
@@ -21,3 +22,11 @@ Detection and reading quality depend on lighting, camera angle, distance, motion
 PERMISSIONS
 - Camera: required for real-time detection.
 ---
+
+Graphics (Play Console > Main store listing > Graphics; files in this folder):
+App icon (512x512): icon_512.png
+Feature graphic (1024x500): feature_graphic_1024x500.png
+Phone screenshots: screenshots/01_detection_1920x1080.png, screenshots/02_zoom_1920x1080.png
+7-inch and 10-inch tablet screenshots: the same two files
+(Play recommends at least 4 phone screenshots for promotion; only 2 so far.)
+
