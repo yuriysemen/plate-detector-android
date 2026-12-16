@@ -83,9 +83,9 @@
       background, Ukraine outline, gate barrier, UA plate in green detection corners) with a
       monochrome layer for Android 13+ themed icons, replacing the template robot; launcher label
       renamed "Plates Detector" → "Car Plate Detector" to match the Play listing. `play_assets/`
-      replaced with a set in the demo-deck style: 512 icon, feature graphic, 3 screenshots
+      replaced with a set in the demo-deck style: 512 icon, feature graphic, 2 screenshots (detection, zoom)
       (1920×1080), all regenerated from `play_assets/source/`. Not yet verified on a device.
-      Still needed: a 4th screenshot (real on-device capture) for Play promotion eligibility.
+      Still needed: 2 more screenshots (ideally real on-device captures) to reach the 4 Play wants for promotion eligibility.
 
 ---
 
