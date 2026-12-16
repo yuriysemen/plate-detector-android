@@ -1,0 +1,36 @@
+{
+  "title": "Plate Detector — gate access system",
+  "order": [
+    "cover",
+    "promise",
+    "working",
+    "parts",
+    "gate",
+    "collect",
+    "review",
+    "roadmap-control",
+    "roadmap-ops",
+    "box",
+    "tailor",
+    "ideas",
+    "next"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Hook: a phone at the gate reads the plate and lets listed cars in.",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "Already built and working: the generic detection core and the four-part system around it.",
+      "start": "working"
+    },
+    "s3": {
+      "description": "What turns the working core into a deployable gate product: software roadmap and the hardware box.",
+      "start": "roadmap-control"
+    },
+    "s4": {
+      "description": "We tailor it per customer, the same core fits many other uses, and the next step is a pilot.",
+      "start": "tailor"
+    }
+  }
+}

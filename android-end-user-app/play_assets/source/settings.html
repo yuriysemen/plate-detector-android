@@ -1,0 +1,45 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#141218}
+.s{zoom:2;width:960px;height:540px;font-family:Roboto,Arial;color:#E6E0E9;position:relative}
+.sb{height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:13px;font-weight:500}
+.c{padding:4px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;height:48px}
+.hd svg{width:24px;height:24px;margin:0 12px}
+.tl{font-size:22px}.tm{font-size:16px;font-weight:500;letter-spacing:.15px}.bm{font-size:14px;letter-spacing:.25px}.bs{font-size:12px;letter-spacing:.4px;color:#CAC4D0;margin-top:2px}
+.sl{position:relative;height:44px}
+.tr{position:absolute;top:14px;height:16px;border-radius:8px}
+.a{background:#D0BCFF;border-radius:8px 2px 2px 8px}.i{background:#4A4458;border-radius:2px 8px 8px 2px}
+.th{position:absolute;top:0;width:4px;height:44px;border-radius:2px;background:#D0BCFF}
+.dot{position:absolute;top:20px;width:4px;height:4px;border-radius:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sw{width:52px;height:32px;border-radius:16px;flex:none;position:relative;box-sizing:border-box}
+.on{background:#D0BCFF}.on::after{content:"";position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#381E72}
+.off{background:#36343B;border:2px solid #938F99}.off::after{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:8px;background:#938F99}
+.dis .a,.dis .th{background:#E6E0E9;opacity:.38}.dis .i{background:#E6E0E9;opacity:.12}
+</style></head><body><div class="s">
+<div class="sb"><span>12:30</span><span>▼ ▲ 87%</span></div>
+<div class="c">
+<div class="hd"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="#E6E0E9"/></svg><span class="tl">Settings</span></div>
+<div class="tm">Confidence threshold: 0.50</div>
+<div class="sl" id="s1"></div>
+<div class="tm">Scan interval: 1 second</div>
+<div class="sl" id="s2"></div>
+<div class="tm">Camera</div>
+<div class="row"><div><div class="bm">Auto exposure for plates</div><div class="bs">Sets exposure on a detected plate so its number stays readable (e.g. bright reflective plates at night)</div></div><div class="sw on"></div></div>
+<div class="bm">Exposure: Auto</div>
+<div class="sl dis" id="s3"></div>
+<div class="row"><div><div class="bm">Flashlight</div><div class="bs">On while detecting; turns off when the app is in the background</div></div><div class="sw off"></div></div>
+</div></div>
+<script>
+// M3 slider: active track | gap | handle | gap | inactive track, plus step dots
+function slider(id,frac,steps){
+  const el=document.getElementById(id),W=928,x=Math.round(frac*(W-4));
+  let h=`<div class="tr a" style="left:0;width:${Math.max(x-6,0)}px"></div><div class="th" style="left:${x}px"></div><div class="tr i" style="left:${x+10}px;width:${W-x-10}px"></div>`;
+  const n=steps+1; for(let k=0;k<=n;k++){const px=6+k*(W-16)/n; if(Math.abs(px-x)<10) continue;
+    h+=`<div class="dot" style="left:${px}px;background:${px<x?'#381E72':'#D0BCFF'}"></div>`}
+  el.innerHTML=h;
+}
+slider('s1',(0.5-0.05)/0.9,0); slider('s2',2/4,3); slider('s3',0.5,0);
+</script></body></html>

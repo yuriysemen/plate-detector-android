@@ -79,6 +79,13 @@
 - [x] **Back camera required** — `uses-feature android.hardware.camera` was `required="false"`,
       letting Play offer the app to devices without a back camera, where `bindToLifecycle` would
       crash on launch. Now `required="true"`.
+- [x] **New icon, app name and store graphics** (2026-12-16) — adaptive launcher icon (navy
+      background, Ukraine outline, gate barrier, UA plate in green detection corners) with a
+      monochrome layer for Android 13+ themed icons, replacing the template robot; launcher label
+      renamed "Plates Detector" → "Car Plate Detector" to match the Play listing. `play_assets/`
+      replaced with a set in the demo-deck style: 512 icon, feature graphic, 3 screenshots
+      (1920×1080), all regenerated from `play_assets/source/`. Not yet verified on a device.
+      Still needed: a 4th screenshot (real on-device capture) for Play promotion eligibility.
 
 ---
 

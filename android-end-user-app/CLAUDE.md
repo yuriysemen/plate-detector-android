@@ -83,6 +83,8 @@ The app is entirely single-Activity Compose. `MainActivity` renders `LivePlateDe
 
 **No network, no accounts:** the manifest declares `CAMERA` and removes the `INTERNET` permission that ML Kit's `datatransport` dependency merges in (`tools:node="remove"`) — that dependency would otherwise send Google diagnostic telemetry. Its upload attempts now fail with a logged `SecurityException: Permission denied (missing INTERNET permission?)` from `TransportRuntime.Executor`, which is expected and harmless (verified on the SM-A266B; OCR unaffected because the text-recognition model is bundled). Keep `ACCESS_NETWORK_STATE` (merged in, no data access): `datatransport` schedules its upload job with a network constraint, which needs it. Play Data Safety: "No data collected". There is nothing to sign in to and nothing to upload.
 
+**Launcher icon and store graphics:** the adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` → `drawable/ic_launcher_{foreground,background,monochrome}.xml`), the legacy `mipmap-*/ic_launcher.png` files and `play_assets/icon_512.png` all come from `play_assets/source/icon4.py`. It writes the vector XMLs and the SVGs into its working folder; the PNGs are rendered from those SVGs with headless Chrome. Edit that script and regenerate every copy, rather than hand-editing one. The monochrome layer is tinted as one colour by the system, so the plate in it must stay an outline: a filled plate hides the digits. Screenshots and the feature graphic are rendered with headless Chrome from the HTML in `play_assets/source/`.
+
 **Camera required:** `uses-feature android.hardware.camera` is `required="true"` — the app only uses the back camera and has no fallback when there isn't one, so Play must not offer it to such devices.
 
 ## Commit preparation
