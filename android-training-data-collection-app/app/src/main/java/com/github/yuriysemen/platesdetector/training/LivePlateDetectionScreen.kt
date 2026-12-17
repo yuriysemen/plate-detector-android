@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -161,6 +163,16 @@ private object ModelPrefs {
 
     fun setScanIntervalMs(context: Context, ms: Int) {
         prefs(context).edit { putInt(KEY_SCAN_INTERVAL_MS, ms) }
+    }
+
+    // Plate-aware auto exposure (REQ-044, same as the end-user app); on by default.
+    private const val KEY_PLATE_AUTO_EXPOSURE = "plate_auto_exposure"
+
+    fun getPlateAutoExposure(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PLATE_AUTO_EXPOSURE, true)
+
+    fun setPlateAutoExposure(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_PLATE_AUTO_EXPOSURE, enabled) }
     }
 
     private const val KEY_COLLECT_TRAINING = "collect_training_data"
@@ -635,6 +647,10 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
     var zoomRatio by rememberSaveable { mutableFloatStateOf(1f) }
     var exposureIndex by rememberSaveable { mutableIntStateOf(0) }
     var torchEnabled by rememberSaveable { mutableStateOf(false) }
+    // Persisted: plate auto exposure owns exposure while on; the manual EV applies only when off.
+    var plateAutoExposure by rememberSaveable {
+        mutableStateOf(ModelPrefs.getPlateAutoExposure(context))
+    }
 
     var collectTrainingData by rememberSaveable {
         mutableStateOf(ModelPrefs.getCollectTrainingData(context))
@@ -961,6 +977,11 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
                 onExposureIndexChange = { exposureIndex = it },
                 torchEnabled = torchEnabled,
                 onTorchEnabledChange = { torchEnabled = it },
+                plateAutoExposure = plateAutoExposure,
+                onPlateAutoExposureChange = { enabled ->
+                    ModelPrefs.setPlateAutoExposure(context, enabled)
+                    plateAutoExposure = enabled
+                },
                 collectTrainingData = collectTrainingData,
                 isSignedIn = isSignedIn,
                 onCollectTrainingDataChange = { enable ->
@@ -1020,6 +1041,7 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
             zoomRatio = zoomRatio,
             onZoomRatioChange = { zoomRatio = it },
             exposureIndex = exposureIndex,
+            plateAutoExposure = plateAutoExposure,
             torchEnabled = torchEnabled,
             isSignedIn = isSignedIn,
             onUploadNow = if (isSignedIn && uploadServiceUrl.isNotBlank()) {
@@ -1151,6 +1173,7 @@ private fun LiveDetectionUi(
     zoomRatio: Float,
     onZoomRatioChange: (Float) -> Unit,
     exposureIndex: Int,
+    plateAutoExposure: Boolean,
     torchEnabled: Boolean,
     isSignedIn: Boolean,
     onUploadNow: (() -> Unit)?,
@@ -1294,6 +1317,9 @@ private fun LiveDetectionUi(
     var meteringPointFactory by remember { mutableStateOf<MeteringPointFactory?>(null) }
     var focusTapOffset by remember { mutableStateOf(Offset.Zero) }
     var focusTapKey by remember { mutableIntStateOf(0) }
+    var lastManualTapAt by remember { mutableLongStateOf(0L) }
+    var lastPlateMeterAt by remember { mutableLongStateOf(0L) }
+    var overlaySize by remember { mutableStateOf(IntSize.Zero) }
     val focusRingAlpha = remember { Animatable(0f) }
 
     // Apply the Settings-chosen camera controls whenever the camera (re)binds or a value changes.
@@ -1318,12 +1344,14 @@ private fun LiveDetectionUi(
         cam.cameraControl.setZoomRatio(target)
     }
 
-    LaunchedEffect(camera, exposureIndex) {
+    LaunchedEffect(camera, exposureIndex, plateAutoExposure) {
         val cam = camera ?: return@LaunchedEffect
         val state = cam.cameraInfo.exposureState
         if (!state.isExposureCompensationSupported) return@LaunchedEffect
         val range = state.exposureCompensationRange
-        cam.cameraControl.setExposureCompensationIndex(exposureIndex.coerceIn(range.lower, range.upper))
+        // Plate auto exposure owns exposure; the manual EV only applies when it's off.
+        val target = if (plateAutoExposure) 0 else exposureIndex
+        cam.cameraControl.setExposureCompensationIndex(target.coerceIn(range.lower, range.upper))
     }
 
     LaunchedEffect(focusTapKey) {
@@ -1506,6 +1534,21 @@ private fun LiveDetectionUi(
                                 onShowClassNamesChange(true)
                             }
                             hadDetections = dets.isNotEmpty()
+                            if (plateAutoExposure && dets.isNotEmpty() &&
+                                now - lastManualTapAt >= MANUAL_TAP_GRACE_MS &&
+                                now - lastPlateMeterAt >= PLATE_METER_INTERVAL_MS
+                            ) {
+                                val cam = camera
+                                val factory = meteringPointFactory
+                                val target = plateMeteringTarget(
+                                    dets, w, h,
+                                    overlaySize.width.toFloat(), overlaySize.height.toFloat()
+                                )
+                                if (cam != null && factory != null && target != null) {
+                                    meterExposureOn(cam, factory.createPoint(target.x, target.y))
+                                    lastPlateMeterAt = now
+                                }
+                            }
                             lastDetections = dets
                             lastFrameW = w
                             lastFrameH = h
@@ -1523,6 +1566,7 @@ private fun LiveDetectionUi(
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { overlaySize = it }
                         .pointerInput(camera) {
                             detectTransformGestures { _, _, zoomChange, _ ->
                                 val cam = camera ?: return@detectTransformGestures
@@ -1545,6 +1589,7 @@ private fun LiveDetectionUi(
                                     .setAutoCancelDuration(3, TimeUnit.SECONDS)
                                     .build()
                                 cam.cameraControl.startFocusAndMetering(action)
+                                lastManualTapAt = SystemClock.elapsedRealtime()
                                 focusTapOffset = offset
                                 focusTapKey++
                             }
@@ -1786,6 +1831,53 @@ private fun LiveDetectionUi(
  * Top-bar status: "DETECTING..." while scanning with nothing found in the latest analysed frame,
  * "DETECTED" when that frame has detections. Same wording as the end-user app.
  */
+// ------------------------
+// Plate-aware auto exposure (REQ-044, ported from the end-user app)
+// ------------------------
+
+/** Re-meter on the plate at most this often while plates stay in view. */
+private const val PLATE_METER_INTERVAL_MS = 1_500L
+
+/** Camera returns to normal whole-scene metering this long after the last plate metering. */
+private const val PLATE_METER_AUTO_CANCEL_S = 2L
+
+/** Plate metering stays off this long after a manual tap-to-focus, so it doesn't override it. */
+private const val MANUAL_TAP_GRACE_MS = 3_000L
+
+/**
+ * Where to meter: the centre of the largest detection, in preview-view coordinates (fill-center
+ * mapping, same as the overlay). Null if there's nothing usable yet.
+ */
+internal fun plateMeteringTarget(
+    detections: List<Detection>,
+    frameW: Int,
+    frameH: Int,
+    viewW: Float,
+    viewH: Float
+): Offset? {
+    if (detections.isEmpty() || frameW <= 0 || frameH <= 0 || viewW <= 0f || viewH <= 0f) return null
+    val largest = detections.maxBy { (it.rightPx - it.leftPx) * (it.bottomPx - it.topPx) }
+    val scale = max(viewW / frameW, viewH / frameH)
+    val offX = (viewW - frameW * scale) / 2f
+    val offY = (viewH - frameH * scale) / 2f
+    val cx = (largest.leftPx + largest.rightPx) / 2f
+    val cy = (largest.topPx + largest.bottomPx) / 2f
+    return Offset(offX + cx * scale, offY + cy * scale)
+}
+
+/**
+ * Asks the camera to set exposure (AE only — no refocus, which would make the image hunt) on
+ * [point]. Auto-cancels so the camera falls back to whole-scene metering once plates are gone.
+ * Silently skipped on cameras without AE metering regions.
+ */
+private fun meterExposureOn(camera: Camera, point: androidx.camera.core.MeteringPoint) {
+    val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE)
+        .setAutoCancelDuration(PLATE_METER_AUTO_CANCEL_S, TimeUnit.SECONDS)
+        .build()
+    if (!camera.cameraInfo.isFocusMeteringSupported(action)) return
+    camera.cameraControl.startFocusAndMetering(action)
+}
+
 internal fun detectionStatusText(detectionCount: Int): String =
     if (detectionCount <= 0) "DETECTING..." else "DETECTED"
 

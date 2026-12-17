@@ -82,6 +82,8 @@ fun SettingsScreen(
     onExposureIndexChange: (Int) -> Unit,
     torchEnabled: Boolean,
     onTorchEnabledChange: (Boolean) -> Unit,
+    plateAutoExposure: Boolean,
+    onPlateAutoExposureChange: (Boolean) -> Unit,
     onNavigateToContribute: () -> Unit,
     onSignIn: () -> Unit,
     onOpenBackendConfig: () -> Unit,
@@ -320,7 +322,9 @@ fun SettingsScreen(
                 exposureIndex = exposureIndex,
                 onExposureIndexChange = onExposureIndexChange,
                 torchEnabled = torchEnabled,
-                onTorchEnabledChange = onTorchEnabledChange
+                onTorchEnabledChange = onTorchEnabledChange,
+                plateAutoExposure = plateAutoExposure,
+                onPlateAutoExposureChange = onPlateAutoExposureChange
             )
 
             if (showLogDialog) {
@@ -465,23 +469,44 @@ fun SettingsScreen(
 }
 
 /**
- * Exposure compensation and torch — moved here from the camera screen so the live preview stays
- * uncluttered (same as the end-user app). Values are applied to the camera when detection resumes.
+ * Plate auto exposure, exposure compensation and torch — moved here from the camera screen so the
+ * live preview stays uncluttered (same as the end-user app). Values are applied to the camera when
+ * detection resumes.
  */
 @Composable
 private fun CameraControlsSection(
     exposureIndex: Int,
     onExposureIndexChange: (Int) -> Unit,
     torchEnabled: Boolean,
-    onTorchEnabledChange: (Boolean) -> Unit
+    onTorchEnabledChange: (Boolean) -> Unit,
+    plateAutoExposure: Boolean,
+    onPlateAutoExposureChange: (Boolean) -> Unit
 ) {
     val caps = rememberBackCameraCapabilities() ?: return
     val showExposure = caps.exposureSupported && caps.exposureMaxIndex > caps.exposureMinIndex
-    if (!showExposure && !caps.hasFlash) return
 
     Text("Camera", style = MaterialTheme.typography.titleMedium)
 
-    if (showExposure) {
+    // Plate-aware auto exposure (REQ-044), on by default.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onPlateAutoExposureChange(!plateAutoExposure) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Auto exposure for plates", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Keeps the plate number readable, even at night",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Switch(checked = plateAutoExposure, onCheckedChange = onPlateAutoExposureChange)
+    }
+
+    // The manual slider is shown only when auto is off; the camera owns exposure (EV 0) while
+    // auto is on, and the saved manual value comes back when it's turned off.
+    if (showExposure && !plateAutoExposure) {
         val index = exposureIndex.coerceIn(caps.exposureMinIndex, caps.exposureMaxIndex)
         val ev = index * caps.exposureStep
         Text(

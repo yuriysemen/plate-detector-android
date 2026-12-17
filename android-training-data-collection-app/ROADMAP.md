@@ -18,7 +18,8 @@
 - [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring
 - [x] **End-user app look (REQ-046)** — full-screen `FILL_CENTER` picture, hidden nav bar, top bar on a dark gradient with `DETECTING...`/`DETECTED` and a per-frame red dot; capture/burst buttons kept before the dot; double-tap resets zoom
 - [x] Torch — Flashlight switch in Settings → Camera (REQ-046; was a top-bar button); lit only while detecting
-- [x] Exposure compensation — slider in Settings → Camera (REQ-046; was on the camera screen); reads static camera capabilities
+- [x] Exposure compensation — slider in Settings → Camera (REQ-046; was on the camera screen); reads static camera capabilities; hidden while plate auto exposure is on
+- [x] Plate-aware auto exposure (REQ-044 port, REQ-046) — AE metered on the largest detected plate; Settings toggle, on by default
 - ~~Zoom shortcut buttons / zoom indicator~~ — removed in REQ-046; pinch only
 - [x] Analysis resolution — fixed at HD 1280×720, 16:9 (REQ-046; the Low/HD picker of REQ-042 was removed); export `data.yaml` still records `frame_sizes`
 - [x] Camera unbind fix — dispose unbinds only this screen's use cases, so overlapping activity instances no longer black out the camera (REQ-046)
@@ -46,7 +47,7 @@
 - ~~Custom model import from device storage~~ — removed in REQ-016; server download is now the only runtime update path
 
 ### UI
-- [x] Settings screen (model picker, confidence slider, scan interval picker, Camera section (exposure, flashlight), back arrow, model activity log with "Check now" + "Details"; "Contribute data" row when signed in, "Sign in" row when signed out; "session expired" card)
+- [x] Settings screen (model picker, confidence slider, scan interval picker, Camera section (auto exposure for plates, exposure, flashlight), back arrow, model activity log with "Check now" + "Details"; "Contribute data" row when signed in, "Sign in" row when signed out; "session expired" card)
 - [x] "No models" error screen — Retry + Sign in / Sign out (REQ-027)
 
 ### Training data collection

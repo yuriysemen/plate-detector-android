@@ -44,6 +44,12 @@ It also got a fix for a camera bug found while testing this on a device.
 - New **Camera** section: exposure slider and Flashlight switch. Capabilities come from
   `CameraCapabilities.kt` (copied from the end-user app), which reads the back camera's static info
   so the controls work while the camera is unbound.
+- **Auto exposure for plates** (REQ-044 port), on by default and persisted as
+  `plate_auto_exposure`. On frames with detections an AE-only `FocusMeteringAction` is sent on the
+  largest plate (`plateMeteringTarget()` / `meterExposureOn()`), at most every 1.5 s, auto-cancelled
+  2 s after the plates leave, and paused for 3 s after a manual tap-to-focus. Unlike the end-user
+  app, which greys the slider out, the exposure label and slider are **hidden** while auto is on
+  (EV 0 is applied) and appear when it's turned off; the saved manual EV then applies again.
 - **Analysis resolution picker removed.** Frames are always 1280×720 (`ANALYSIS_RESOLUTION =
   AnalysisResolution.HD`). It's 16:9, so the full-screen picture is cropped like the end-user app's,
   and it's one of REQ-042's permitted dataset sizes. The end-user app's 640×360 is not, so it
@@ -80,7 +86,10 @@ It also got a fix for a camera bug found while testing this on a device.
 - [x] Camera picture fills the screen; nav bar hidden; boxes line up (SM-A266B).
 - [x] Top bar shows menu, `DETECTING...`, flashing red dot; no zoom/EV/torch controls on screen.
 - [x] Settings has a back arrow and a Camera section (exposure, flashlight); no resolution picker.
+- [x] Auto exposure for plates is on by default; the exposure slider is hidden while it's on and
+  shown when it's off (SM-A266B). Plate metering itself not yet checked on device in this app.
 - [x] Analysis runs at 1280×720 (`ImageReader-1280x720` in the device log).
 - [x] Two overlapping activity instances: the surviving one keeps its camera and analysis (device log).
-- [x] Plate resolver, box colour, OCR size, status text and duplicate-removal unit tests pass.
+- [x] Plate resolver, box colour, OCR size, status text, duplicate-removal and metering-target unit
+  tests pass.
 - [ ] A real plate seen on device: green box with formatted number, `DETECTED`, one box per plate.

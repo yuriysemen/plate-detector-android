@@ -96,7 +96,7 @@ Model selection priority at runtime: `DOWNLOADED` (if file exists) → `DEFAULT`
 
 `ModelSpec` carries a `ModelSource` sealed class (`Asset`, `FilePath`, `ContentUri`) so `PlateDetector` loads from any of the three sources via memory-mapping with a `readBytes` fallback.
 
-`ModelPrefs` (SharedPreferences) persists: selected model ID, per-model confidence threshold, show-labels flag, collect-training-data flag, scan interval ms, storage quota. (The old `analysis_resolution` key is no longer read — REQ-046.)
+`ModelPrefs` (SharedPreferences) persists: selected model ID, per-model confidence threshold, show-labels flag, collect-training-data flag, scan interval ms, plate auto exposure, storage quota. (The old `analysis_resolution` key is no longer read — REQ-046.)
 
 `DownloadedModelPrefs` (SharedPreferences) persists: active model (`downloaded_model_version`, `downloaded_model_s3_key`, `downloaded_model_owner_sub`); pending update (`pending_model_version`, `pending_model_s3_key`, `pending_model_download_url`, `pending_model_description`); server info (`latest_model_version`, `model_last_check_time`).
 
@@ -124,7 +124,8 @@ The top bar in `LiveDetectionUi` is drawn over the picture on a dark gradient, l
 
 `SettingsScreen` bottom section: when **signed in**, a **"Contribute data"** row — Switch on the right (default off; first enable shows a one-time consent dialog; `collect_training_data` + `collect_first_time_shown` prefs); tapping the row navigates to `ContributeScreen`. When **signed out** (incl. session-expired) the row is hidden and replaced by a plain **"Sign in"** row → `AuthScreen`, so authentication stays reachable from Settings (REQ-029).
 `SettingsScreen` **Camera** section (REQ-046; zoom buttons, EV slider and torch button are no longer on the camera screen):
-- **Exposure** — slider over the back camera's EV range (`CameraCapabilities.kt` reads static `CameraInfo`, so it works while the camera is unbound); applied by `LiveDetectionUi` on bind/change
+- **Auto exposure for plates** — switch, on by default, persisted as `plate_auto_exposure` (REQ-044 port). On frames with detections `LiveDetectionUi` sends an AE-only `FocusMeteringAction` on the largest plate (`plateMeteringTarget()`, fill-centre mapping / `meterExposureOn()`): at most every 1.5 s, auto-cancel 2 s, paused 3 s after a manual tap-to-focus
+- **Exposure** — slider over the back camera's EV range (`CameraCapabilities.kt` reads static `CameraInfo`, so it works while the camera is unbound); applied by `LiveDetectionUi` on bind/change. Shown only while auto exposure is **off**; with auto on it's hidden and EV 0 is applied
 - **Flashlight** — switch; the torch is lit only while detection runs
 - Zoom ratio, EV index and torch are hoisted to `LivePlateDetectionScreen` as session-only state
 
