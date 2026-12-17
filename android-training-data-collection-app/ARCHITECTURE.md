@@ -21,7 +21,7 @@ MainActivity
         │                                "Configure backend…" so a fresh install / different-user /
         │                                reconfigure isn't a dead end)
         ├── AuthScreen                  (sign-up / sign-in / verify email; Cognito SRP + email code)
-        ├── SettingsScreen              (model picker + sliders; "Contribute data" row ONLY when signed in,
+        ├── SettingsScreen              (back arrow; model picker + sliders; Camera section (EV, flashlight); "Contribute data" row ONLY when signed in,
         │                                otherwise a "Sign in" row; "Backend configuration" row always
         │                                shown; a "session expired" card when applicable)
         ├── ContributeScreen            (status card — "Frames waiting to upload", capture-status line,
@@ -47,16 +47,20 @@ CameraX ImageAnalysis (background thread, ~8 fps throttle)
   ├─ YUV_420_888 → NV21 → JPEG → Bitmap   (toBitmapSafe)
   ├─ rotate by imageInfo.rotationDegrees
   │
-  ├─ PlateDetector.detectAll()
+  ├─ PlateDetector.detectAll()   (frames fixed at 1280×720, 16:9 — REQ-046)
   │     ├─ letterbox to model input size (black padding, scale preserved)
   │     ├─ Bitmap → ByteBuffer (RGB float32 or UINT8)
   │     ├─ TFLite Interpreter.runForMultipleInputsOutputs()
   │     └─ decode output [1, N, 6] → List<Detection>
-  │           (unproject letterbox coords back to original-image pixels)
+  │           (unproject letterbox coords back to original-image pixels;
+  │            suppressDuplicates(): drop the model's padding copies + same-class IoU ≥ 0.7)
   │
   ├─ PlateOCR.recognizePlate()  (if detections not empty — always enabled)
   │     ├─ crop+pad bitmap to detection bounds
-  │     └─ ML Kit TextRecognizer → clean alphanumeric text
+  │     ├─ crops under 32 px skipped (ML Kit minimum)
+  │     ├─ ML Kit TextRecognizer → clean alphanumeric text
+  │     └─ plates/PlateNumberResolver → formatted UA/EU number or null (REQ-045);
+  │           only a resolved number goes into Detection.ocrText (display only, never saved)
   │
   ├─ captureActive? (= collect_training_data pref AND signed in — nothing is written to
   │                   disk unless BOTH hold; REQ-026)
@@ -92,7 +96,7 @@ Model selection priority at runtime: `DOWNLOADED` (if file exists) → `DEFAULT`
 
 `ModelSpec` carries a `ModelSource` sealed class (`Asset`, `FilePath`, `ContentUri`) so `PlateDetector` loads from any of the three sources via memory-mapping with a `readBytes` fallback.
 
-`ModelPrefs` (SharedPreferences) persists: selected model ID, per-model confidence threshold, show-labels flag, collect-training-data flag, scan interval ms, analysis resolution, storage quota.
+`ModelPrefs` (SharedPreferences) persists: selected model ID, per-model confidence threshold, show-labels flag, collect-training-data flag, scan interval ms, storage quota. (The old `analysis_resolution` key is no longer read — REQ-046.)
 
 `DownloadedModelPrefs` (SharedPreferences) persists: active model (`downloaded_model_version`, `downloaded_model_s3_key`, `downloaded_model_owner_sub`); pending update (`pending_model_version`, `pending_model_s3_key`, `pending_model_download_url`, `pending_model_description`); server info (`latest_model_version`, `model_last_check_time`).
 
@@ -102,26 +106,29 @@ A `.txt` sidecar file with the same base name as a `.tflite` is shown as the mod
 
 **Capture guidelines gate (REQ-038).** `LiveDetectionUi` checks `ModelPrefs.getCaptureGuidelinesShown()` as the very first thing in the composable — before the CAMERA permission `LaunchedEffect` and before `TrainingDataSaver`/`DatasetExporter` are created. If not yet acknowledged, it renders `CaptureGuidelinesScreen` (field-technique tips: use Manual Capture for what auto-capture misses, vary angle/distance, seek out hard cases, favor more vehicles over duplicate shots, stay public/respectful) and returns, so nothing camera-related runs until the collector taps "Got it — start capturing". Persisted via `ModelPrefs.setCaptureGuidelinesShown` (new `capture_guidelines_shown` key), shown once per install regardless of `collect_training_data`/sign-in state.
 
-`CameraPreviewWithAnalysis` binds CameraX `Preview` + `ImageAnalysis` to the lifecycle inside a `DisposableEffect`. It exposes the `Camera` object and `MeteringPointFactory` via `onCameraReady` so `LiveDetectionUi` can attach gesture controls without coupling camera setup to UI logic. Additional parameters `burstModeActive` and `onBurstFrameSaved` control burst collection; both are captured via `rememberUpdatedState` so they take effect without triggering a camera rebind.
+`CameraPreviewWithAnalysis` binds CameraX `Preview` + `ImageAnalysis` to the lifecycle inside a `DisposableEffect`. On dispose it unbinds **only its own** `Preview` + `ImageAnalysis` (never `unbindAll()`: the provider is process-wide, and two overlapping `MainActivity` instances — e.g. Samsung's post-update relaunch plus a launch — used to leave the surviving one with a black, unanalysed picture), and an `alive` flag drops results posted after dispose. It exposes the `Camera` object and `MeteringPointFactory` via `onCameraReady` so `LiveDetectionUi` can attach gesture controls without coupling camera setup to UI logic. Additional parameters `burstModeActive` and `onBurstFrameSaved` control burst collection; both are captured via `rememberUpdatedState` so they take effect without triggering a camera rebind.
 
 The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
-- Bounding box + label rendering (fit-center coordinate mapping matches `PreviewView.ScaleType.FIT_CENTER`)
-- Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`
+- Bounding box + label rendering (fill-center coordinate mapping matches `PreviewView.ScaleType.FILL_CENTER`; the picture fills the screen edge to edge, centre-cropped, REQ-046). Boxes are green when the OCR number resolved against a plate format, red otherwise (`plateBoxColor()`)
+- Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap resets to 1×
 - Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring
 
-The top bar in `LiveDetectionUi` exposes:
+The top bar in `LiveDetectionUi` is drawn over the picture on a dark gradient, laid out like the end-user app (REQ-043/REQ-046). `MainActivity` hides the system navigation bar. It exposes:
 - **Settings button** (hamburger) — opens `SettingsScreen`
-- **Stats text** — zoom ratio, detection count, inference latency; model label shows burst progress `"Burst: N / M"` in yellow when burst is active
+- **Status** — `DETECTING...` / `DETECTED` (latest analysed frame, no count); burst progress `"Burst: N / M"` in yellow under it when burst is active
+- **Detecting dot** (right) — red dot that flashes once per analysed frame (`analysisTick`); stays dark if analysis stalls
 - **Manual capture button** (`CameraAlt` icon) — visible only when `captureActive` (`collect_training_data` on **and** signed in); saves the latest analyzed frame with an empty label file via `TrainingDataSaver.saveFrameManual()`; toast "Frame saved" on success; toast "Storage quota full" when at 100% quota (no save); 1-second cooldown after each capture (button dims to 35% alpha); disabled while burst collection is active (REQ-020)
 - **Burst collection button** (`BurstMode` icon) — visible only when `captureActive`; tapping while inactive opens a setup dialog (count field, default 100); tapping while active stops burst immediately; yellow tint while active; on completion shows a dialog with "Send to server" (enqueues `UploadDatasetWorker`, resets counter, starts next round) or "Stop collecting"; burst state is plain `remember` (not `rememberSaveable`) so it resets on rotation (REQ-021)
-- **Torch button** — toggles `camera.cameraControl.enableTorch()`; only shown when `camera.cameraInfo.hasFlashUnit()` is true; automatically disabled when the app goes to background
 
 `SettingsScreen` model section: below the model list card, a one-line **model activity row** shows the latest `ModelUpdateLog` entry (grey/green/red by level) and a "Details" button (opens `AlertDialog` with the full log, newest first). When signed in, a "Check now" `TextButton` is also shown in that row; tapping it runs `ModelCheckWorker.performCheck()` in a `rememberCoroutineScope()`, shows a `CircularProgressIndicator` during the request, then increments `reloadKey` to pick up any newly-stored pending update. Below that row: last check time + next scheduled check; and an incompatibility banner when `latest_model_version > compatible_model_version`.
 
 `SettingsScreen` bottom section: when **signed in**, a **"Contribute data"** row — Switch on the right (default off; first enable shows a one-time consent dialog; `collect_training_data` + `collect_first_time_shown` prefs); tapping the row navigates to `ContributeScreen`. When **signed out** (incl. session-expired) the row is hidden and replaced by a plain **"Sign in"** row → `AuthScreen`, so authentication stays reachable from Settings (REQ-029).
-- **Zoom shortcut buttons** — 1×/2×/3× pill buttons at bottom center; filtered to `camera.cameraInfo.zoomState.maxZoomRatio`; tapping calls `setZoomRatio()`; active level highlighted in white
-- **EV slider** — horizontal slider above zoom buttons; range and step read from `camera.cameraInfo.exposureState`; calls `setExposureCompensationIndex()`; displays computed EV value (`index × step`); hidden when `isExposureCompensationSupported` is false; resets to 0 on model change
-- **Analysis resolution** — `AnalysisResolution` enum (`LOW` 640×480 / `HD` 1280×720 only, REQ-042) persisted in `ModelPrefs` (legacy `DEFAULT` → `LOW`); wired into `ImageAnalysis.Builder` and `Preview` via `ResolutionSelector` with a pinned `AspectRatioStrategy` (4:3 / 16:9) + `ResolutionStrategy` on the analysis use case; camera is fully rebound when changed (via `key(spec.id, analysisResolution)`); picker shown in `SettingsScreen`
+`SettingsScreen` **Camera** section (REQ-046; zoom buttons, EV slider and torch button are no longer on the camera screen):
+- **Exposure** — slider over the back camera's EV range (`CameraCapabilities.kt` reads static `CameraInfo`, so it works while the camera is unbound); applied by `LiveDetectionUi` on bind/change
+- **Flashlight** — switch; the torch is lit only while detection runs
+- Zoom ratio, EV index and torch are hoisted to `LivePlateDetectionScreen` as session-only state
+
+- **Analysis resolution** — fixed, not a setting (REQ-046): `ANALYSIS_RESOLUTION = AnalysisResolution.HD` (1280×720), pinned 16:9 `AspectRatioStrategy` + `ResolutionStrategy` for both `Preview` and `ImageAnalysis`. HD is one of REQ-042's permitted dataset sizes; the `AnalysisResolution` enum (`LOW`/`HD`) remains for those checks
 - **Scan interval** — time between frames analysed (5 s / 2 s / 1 s / ½ s / No delay, default 1 s) persisted in `ModelPrefs` as `scan_interval_ms`; applied per-frame via `rememberUpdatedState`; RadioButton list in `SettingsScreen`; no camera rebind needed
 
 Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecycle event) and `keepScreenOn` is tied to the same flag.

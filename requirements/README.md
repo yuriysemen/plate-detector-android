@@ -51,3 +51,4 @@ mirrors the `status:` field in the doc's own frontmatter — `draft` (proposed, 
 | [043](REQ-043-done-end-user-app-minimal-camera-overlay.md) | done | End-User App — Minimal Camera Overlay, Detecting Indicator, Camera Controls in Settings, No Model or Resolution Picker |
 | [044](REQ-044-done-end-user-app-plate-auto-exposure.md) | done | End-User App — Plate-Aware Auto Exposure |
 | [045](REQ-045-done-plate-number-pattern-resolution.md) | done | End-User App — Plate Number Pattern Resolution (UA + EU, Formats in Use Since 2010) |
+| [046](REQ-046-done-collection-app-end-user-look.md) | done | Collection App — End-User App Look (Full-Screen Camera, Minimal Overlay), Fixed HD Frames, Plate Patterns, Duplicate Boxes |

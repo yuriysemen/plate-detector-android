@@ -6,24 +6,37 @@ import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.github.yuriysemen.platesdetector.training.plates.PlateNumber
+import com.github.yuriysemen.platesdetector.training.plates.PlateNumberResolver
 import kotlin.math.max
 import kotlin.math.min
 
 data class OCRResult(
     val text: String,
     val confidence: Float,
-    val rawText: String
+    val rawText: String,
+    /** The plate number resolved against known UA/EU formats (REQ-045); null if none matched. */
+    val plate: PlateNumber? = null
 )
 
 class PlateOCR(private val debugLogs: Boolean = false) {
 
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
+    // close() runs on the main thread when the camera screen leaves, while the analysis thread
+    // may still be inside recognizePlate() for the last frame. Once closed, skip the call, and
+    // treat ML Kit's "detector is already closed" failure as the expected outcome, not an error.
+    @Volatile private var closed = false
+
     /**
      * Performs OCR on a bitmap (typically a cropped plate region).
      * Returns OCRResult with cleaned text and confidence, or null if no text found.
      */
     fun recognizePlate(bitmap: Bitmap): OCRResult? {
+        if (closed) return null
+        // ML Kit rejects images under 32 px on either side ("InputImage width and height should
+        // be at least 32!"); small or distant plates produce such crops. Skip them quietly.
+        if (!isLargeEnoughForOcr(bitmap.width, bitmap.height)) return null
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val visionText = Tasks.await(recognizer.process(image))
@@ -35,6 +48,7 @@ class PlateOCR(private val debugLogs: Boolean = false) {
 
             val rawText = visionText.text
             val cleanedText = cleanPlateText(rawText)
+            val plate = PlateNumberResolver.resolve(rawText)
 
             // Calculate average confidence from all text blocks
             // ML Kit doesn't provide per-element confidence, so we estimate based on content
@@ -49,15 +63,26 @@ class PlateOCR(private val debugLogs: Boolean = false) {
                 Log.d("PlateOCR", "Raw text: '$rawText'")
                 Log.d("PlateOCR", "Cleaned text: '$cleanedText'")
                 Log.d("PlateOCR", "Confidence: $avgConfidence")
+                Log.d(
+                    "PlateOCR",
+                    if (plate == null) "Plate: unresolved"
+                    else "Plate: '${plate.formatted}' ${plate.country} ${plate.patternId} " +
+                        "repairs=${plate.repairs} skipped=${plate.skippedChars} region=${plate.regionKnown}"
+                )
             }
 
             OCRResult(
                 text = cleanedText,
                 confidence = avgConfidence,
-                rawText = rawText
+                rawText = rawText,
+                plate = plate
             )
         } catch (e: Exception) {
-            if (debugLogs) Log.e("PlateOCR", "OCR failed", e)
+            if (closed) {
+                if (debugLogs) Log.d("PlateOCR", "OCR skipped: recognizer closed mid-frame")
+            } else if (debugLogs) {
+                Log.e("PlateOCR", "OCR failed", e)
+            }
             null
         }
     }
@@ -123,10 +148,20 @@ class PlateOCR(private val debugLogs: Boolean = false) {
         }
     }
 
+    companion object {
+        /** ML Kit's minimum input size, in pixels, for each side of the image. */
+        const val MIN_OCR_SIZE_PX = 32
+
+        fun isLargeEnoughForOcr(width: Int, height: Int): Boolean =
+            width >= MIN_OCR_SIZE_PX && height >= MIN_OCR_SIZE_PX
+    }
+
     /**
      * Releases resources. Call when done with OCR.
      */
     fun close() {
+        if (closed) return
+        closed = true
         recognizer.close()
     }
 }

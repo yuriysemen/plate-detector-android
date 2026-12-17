@@ -16,17 +16,19 @@
 - [x] Processing guard: pauses when app goes to background
 - [x] Pinch-to-zoom (`detectTransformGestures` → `setZoomRatio`)
 - [x] Tap-to-focus (`detectTapGestures` → `FocusMeteringAction`) with animated focus ring
-- [x] Zoom level indicator in top bar
-- [x] Torch toggle (flashlight button in top bar; auto-off on background; hidden when no flash unit)
-- [x] Zoom shortcut buttons — 1×/2×/3× pill buttons at bottom center; filtered to camera's max zoom; highlights active level
-- [x] Exposure compensation — EV slider above zoom buttons; reads `ExposureState` range; shows computed EV value; hidden when unsupported
-- [x] Analysis resolution control — `LOW (640×480)`/`HD (1280×720)` picker in Settings (no "Default"; REQ-042); uses `ResolutionSelector` with pinned aspect ratio; camera rebinds on change; export `data.yaml` records `frame_sizes`
+- [x] **End-user app look (REQ-046)** — full-screen `FILL_CENTER` picture, hidden nav bar, top bar on a dark gradient with `DETECTING...`/`DETECTED` and a per-frame red dot; capture/burst buttons kept before the dot; double-tap resets zoom
+- [x] Torch — Flashlight switch in Settings → Camera (REQ-046; was a top-bar button); lit only while detecting
+- [x] Exposure compensation — slider in Settings → Camera (REQ-046; was on the camera screen); reads static camera capabilities
+- ~~Zoom shortcut buttons / zoom indicator~~ — removed in REQ-046; pinch only
+- [x] Analysis resolution — fixed at HD 1280×720, 16:9 (REQ-046; the Low/HD picker of REQ-042 was removed); export `data.yaml` still records `frame_sizes`
+- [x] Camera unbind fix — dispose unbinds only this screen's use cases, so overlapping activity instances no longer black out the camera (REQ-046)
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind
 
 ### Detection
 - [x] TFLite YOLO inference on each camera frame (~8 fps)
 - [x] Letterbox preprocessing (aspect-ratio-preserving resize with black padding)
-- [x] Bounding box overlay (fit-center coordinate mapping)
+- [x] Bounding box overlay (fill-center coordinate mapping; green = resolved plate number, red = not, REQ-046)
+- [x] Duplicate-box removal — `suppressDuplicates()` drops the model's padding copies (same as end-user app); one label line per plate in saved frames (REQ-046)
 - [x] Confidence threshold slider (per model, persisted in prefs)
 - [x] Beep on detection
 
@@ -34,6 +36,7 @@
 - [x] ML Kit text recognizer on cropped plate region
 - [x] OCR result shown in bounding box label
 - [x] OCR always enabled — runs automatically on every detection
+- [x] Plate number resolution (REQ-045 port, REQ-046) — UA/EU formats, slot-aware `8↔B` repair, formatted number shown only when resolved; crops under 32 px skipped
 
 ### Model management
 - [x] Bundled default models (downloaded at build time from GitHub Releases via `model_v*` tag; graceful fallback when no release found)
@@ -43,7 +46,7 @@
 - ~~Custom model import from device storage~~ — removed in REQ-016; server download is now the only runtime update path
 
 ### UI
-- [x] Settings screen (model picker, confidence slider, scan interval picker, analysis resolution picker, model activity log with "Check now" + "Details"; "Contribute data" row when signed in, "Sign in" row when signed out; "session expired" card)
+- [x] Settings screen (model picker, confidence slider, scan interval picker, Camera section (exposure, flashlight), back arrow, model activity log with "Check now" + "Details"; "Contribute data" row when signed in, "Sign in" row when signed out; "session expired" card)
 - [x] "No models" error screen — Retry + Sign in / Sign out (REQ-027)
 
 ### Training data collection

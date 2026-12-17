@@ -12,6 +12,9 @@ The collection app now produces frames of exactly two sizes: **640×480** (4:3) 
 (16:9), in either orientation. The "Default — camera driver decides" analysis-resolution option is
 removed, HD is pinned to 16:9, and every uploaded package records which sizes it contains.
 
+
+> **Update (REQ-046):** the Low/HD picker was later removed from Settings. The collection app now
+> always captures HD 1280×720 (16:9); the permitted sizes and `frame_sizes` reporting below are unchanged.
 ## Motivation
 
 Only administrators organize new datasets (see the root README's *Who does what*). To do that they

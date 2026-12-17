@@ -42,7 +42,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -64,9 +68,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
-import kotlin.math.abs
-import kotlin.math.min
-import kotlin.math.roundToInt
+import kotlin.math.max
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.core.content.edit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -74,8 +77,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FlashlightOff
-import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.runtime.rememberCoroutineScope
@@ -150,19 +151,6 @@ private object ModelPrefs {
 
     fun setShowLabels(context: Context, show: Boolean) {
         prefs(context).edit { putBoolean(KEY_SHOW_LABELS, show) }
-    }
-
-    private const val KEY_ANALYSIS_RESOLUTION = "analysis_resolution"
-
-    fun getAnalysisResolution(context: Context): AnalysisResolution =
-        runCatching {
-            AnalysisResolution.valueOf(
-                prefs(context).getString(KEY_ANALYSIS_RESOLUTION, null) ?: ""
-            )
-        }.getOrDefault(AnalysisResolution.LOW)
-
-    fun setAnalysisResolution(context: Context, res: AnalysisResolution) {
-        prefs(context).edit { putString(KEY_ANALYSIS_RESOLUTION, res.name) }
     }
 
     private const val KEY_SCAN_INTERVAL_MS = "scan_interval_ms"
@@ -510,10 +498,19 @@ private val cocoClassNames = listOf(
 private fun classNameFor(classId: Int): String =
     cocoClassNames.getOrNull(classId) ?: "class $classId"
 
-private fun classColorFor(classId: Int): Color {
-    val hue = (classId * 37) % 360
-    return Color.hsv(hue.toFloat(), 0.85f, 0.95f)
-}
+/** Box colour when the plate's number was read and matches a known plate format (REQ-045). */
+internal val PLATE_MATCHED_COLOR = Color(0xFF00E676)
+
+/** Box colour when the number wasn't read or doesn't match any known plate format. */
+internal val PLATE_UNMATCHED_COLOR = Color(0xFFFF1744)
+
+/**
+ * Green if this detection's OCR text resolved against a plate pattern, red otherwise. `ocrText` is
+ * set only for a resolved number (unresolved OCR text never reaches the detection). Same as the
+ * end-user app.
+ */
+internal fun plateBoxColor(det: Detection): Color =
+    if (!det.ocrText.isNullOrEmpty()) PLATE_MATCHED_COLOR else PLATE_UNMATCHED_COLOR
 
 
 // ------------------------
@@ -628,12 +625,17 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
     var showClassNames by rememberSaveable {
         mutableStateOf(ModelPrefs.getShowLabels(context))
     }
-    var analysisResolution by rememberSaveable {
-        mutableStateOf(ModelPrefs.getAnalysisResolution(context))
-    }
     var scanIntervalMs by rememberSaveable {
         mutableIntStateOf(ModelPrefs.getScanIntervalMs(context))
     }
+
+    // Exposure / torch live in Settings, not on the camera screen (same as the end-user app).
+    // Zoom is the camera's own zoom, driven by pinch on the preview (no Settings control).
+    // Session-scoped (survive rotation and the Settings round-trip), not persisted to prefs.
+    var zoomRatio by rememberSaveable { mutableFloatStateOf(1f) }
+    var exposureIndex by rememberSaveable { mutableIntStateOf(0) }
+    var torchEnabled by rememberSaveable { mutableStateOf(false) }
+
     var collectTrainingData by rememberSaveable {
         mutableStateOf(ModelPrefs.getCollectTrainingData(context))
     }
@@ -950,16 +952,15 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
                 onConfidenceChange = { modelId, conf ->
                     ModelPrefs.setConf(context, modelId, conf)
                 },
-                analysisResolution = analysisResolution,
-                onAnalysisResolutionChange = { res ->
-                    ModelPrefs.setAnalysisResolution(context, res)
-                    analysisResolution = res
-                },
                 scanIntervalMs = scanIntervalMs,
                 onScanIntervalMsChange = { ms ->
                     ModelPrefs.setScanIntervalMs(context, ms)
                     scanIntervalMs = ms
                 },
+                exposureIndex = exposureIndex,
+                onExposureIndexChange = { exposureIndex = it },
+                torchEnabled = torchEnabled,
+                onTorchEnabledChange = { torchEnabled = it },
                 collectTrainingData = collectTrainingData,
                 isSignedIn = isSignedIn,
                 onCollectTrainingDataChange = { enable ->
@@ -1015,8 +1016,11 @@ fun LivePlateDetectionScreen(openContribute: Boolean = false) {
             },
             collectTrainingData = collectTrainingData,
             storageQuotaMb = storageQuotaMb,
-            analysisResolution = analysisResolution,
             scanIntervalMs = scanIntervalMs,
+            zoomRatio = zoomRatio,
+            onZoomRatioChange = { zoomRatio = it },
+            exposureIndex = exposureIndex,
+            torchEnabled = torchEnabled,
             isSignedIn = isSignedIn,
             onUploadNow = if (isSignedIn && uploadServiceUrl.isNotBlank()) {
                 {
@@ -1143,8 +1147,11 @@ private fun LiveDetectionUi(
     onShowClassNamesChange: (Boolean) -> Unit,
     collectTrainingData: Boolean,
     storageQuotaMb: Int,
-    analysisResolution: AnalysisResolution,
     scanIntervalMs: Int,
+    zoomRatio: Float,
+    onZoomRatioChange: (Float) -> Unit,
+    exposureIndex: Int,
+    torchEnabled: Boolean,
     isSignedIn: Boolean,
     onUploadNow: (() -> Unit)?,
     onOpenContribute: () -> Unit,
@@ -1288,25 +1295,35 @@ private fun LiveDetectionUi(
     var focusTapOffset by remember { mutableStateOf(Offset.Zero) }
     var focusTapKey by remember { mutableIntStateOf(0) }
     val focusRingAlpha = remember { Animatable(0f) }
-    var zoomRatio by remember { mutableFloatStateOf(1f) }
-    var torchEnabled by remember { mutableStateOf(false) }
-    var exposureIndex by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(spec.id) {
-        zoomRatio = 1f
-        exposureIndex = 0
+    // Apply the Settings-chosen camera controls whenever the camera (re)binds or a value changes.
+    // The torch follows detection: it's lit only while detection runs (off in background), but
+    // the user's Settings choice itself is kept.
+    LaunchedEffect(camera, torchEnabled, detectionEnabled) {
+        val cam = camera ?: return@LaunchedEffect
+        if (cam.cameraInfo.hasFlashUnit()) {
+            cam.cameraControl.enableTorch(torchEnabled && detectionEnabled)
+        }
     }
 
-    LaunchedEffect(camera, torchEnabled) {
-        camera?.cameraControl?.enableTorch(torchEnabled)
+    // Camera (sensor-crop / lens) zoom, re-applied when the camera rebinds.
+    LaunchedEffect(camera, zoomRatio) {
+        val cam = camera ?: return@LaunchedEffect
+        val zoomState = cam.cameraInfo.zoomState.value
+        val target = if (zoomState != null) {
+            zoomRatio.coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
+        } else {
+            zoomRatio
+        }
+        cam.cameraControl.setZoomRatio(target)
     }
 
     LaunchedEffect(camera, exposureIndex) {
-        camera?.cameraControl?.setExposureCompensationIndex(exposureIndex)
-    }
-
-    LaunchedEffect(detectionEnabled) {
-        if (!detectionEnabled) torchEnabled = false
+        val cam = camera ?: return@LaunchedEffect
+        val state = cam.cameraInfo.exposureState
+        if (!state.isExposureCompensationSupported) return@LaunchedEffect
+        val range = state.exposureCompensationRange
+        cam.cameraControl.setExposureCompensationIndex(exposureIndex.coerceIn(range.lower, range.upper))
     }
 
     LaunchedEffect(focusTapKey) {
@@ -1319,10 +1336,11 @@ private fun LiveDetectionUi(
     var lastDetections by remember { mutableStateOf<List<Detection>>(emptyList()) }
     var lastFrameW by remember { mutableIntStateOf(0) }
     var lastFrameH by remember { mutableIntStateOf(0) }
-    var lastMs by remember { mutableLongStateOf(0L) }
     var hadDetections by remember { mutableStateOf(false) }
     var lastBeepAt by remember { mutableLongStateOf(0L) }
     var isProcessing by remember { mutableStateOf(false) }
+    // Bumped once per frame that actually finished analysis; drives the detecting indicator.
+    var analysisTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(stopDetectionRequested, isProcessing) {
         if (stopDetectionRequested && !isProcessing) {
@@ -1437,6 +1455,7 @@ private fun LiveDetectionUi(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(WindowInsets.safeDrawing.asPaddingValues())
+                        .padding(top = TOP_BAR_HEIGHT)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1446,8 +1465,10 @@ private fun LiveDetectionUi(
                     }
                 }
             } else {
-                // Key by model id + resolution to rebind when either changes
-                key(spec.id, analysisResolution) {
+                // The picture fills the whole screen edge to edge (centre-cropped, under the status
+                // bar); the top bar is drawn over it. Same look as the end-user app.
+                // Key by model id to rebind if it changes
+                key(spec.id) {
                     CameraPreviewWithAnalysis(
                         detector = detector,
                         plateOCR = plateOCR,
@@ -1466,7 +1487,6 @@ private fun LiveDetectionUi(
                         appVersion = appVersion,
                         modelId = spec.id,
                         scoreThreshold = spec.conf,
-                        analysisResolution = analysisResolution,
                         scanIntervalMs = scanIntervalMs,
                         isDetectionEnabled = detectionEnabled,
                         onProcessingChanged = { isProcessing = it },
@@ -1474,12 +1494,12 @@ private fun LiveDetectionUi(
                             camera = cam
                             meteringPointFactory = factory
                         },
-                        onResult = { dets, w, h, ms ->
+                        onResult = { dets, w, h, _ ->
                             val now = SystemClock.elapsedRealtime()
                             val shouldBeep = dets.isNotEmpty() &&
                                 (!hadDetections || now - lastBeepAt >= 1_000L)
                             if (shouldBeep) {
-                                toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+                                runCatching { toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
                                 lastBeepAt = now
                             }
                             if (!showClassNames && dets.any { it.classId > 0 }) {
@@ -1489,7 +1509,7 @@ private fun LiveDetectionUi(
                             lastDetections = dets
                             lastFrameW = w
                             lastFrameH = h
-                            lastMs = ms
+                            analysisTick++
                         },
                         onLatestFrame = if (captureActive) { bmp ->
                             val old = latestFrame
@@ -1511,11 +1531,13 @@ private fun LiveDetectionUi(
                                 val newRatio = (zoomState.zoomRatio * zoomChange)
                                     .coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
                                 cam.cameraControl.setZoomRatio(newRatio)
-                                zoomRatio = newRatio
+                                onZoomRatioChange(newRatio)
                             }
                         }
                         .pointerInput(camera) {
-                            detectTapGestures { offset ->
+                            detectTapGestures(
+                                onDoubleTap = { onZoomRatioChange(1f) }
+                            ) { offset ->
                                 val cam = camera ?: return@detectTapGestures
                                 val factory = meteringPointFactory ?: return@detectTapGestures
                                 val point = factory.createPoint(offset.x, offset.y)
@@ -1533,8 +1555,9 @@ private fun LiveDetectionUi(
                     val viewW = size.width
                     val viewH = size.height
 
-                    // Fit-center mapping (matches PreviewView.ScaleType.FIT_CENTER)
-                    val scale = min(viewW / lastFrameW, viewH / lastFrameH)
+                    // Fill-center mapping (matches PreviewView.ScaleType.FILL_CENTER); boxes
+                    // in the cropped-off margins land off screen.
+                    val scale = max(viewW / lastFrameW, viewH / lastFrameH)
                     val dispW = lastFrameW * scale
                     val dispH = lastFrameH * scale
                     val offX = (viewW - dispW) / 2f
@@ -1545,14 +1568,14 @@ private fun LiveDetectionUi(
                     val labelTextSize = 14.dp.toPx()
 
                     for (det in lastDetections) {
-                        val classColor = classColorFor(det.classId)
+                        val boxColor = plateBoxColor(det)
                         val left = offX + det.leftPx * scale
                         val top = offY + det.topPx * scale
                         val right = offX + det.rightPx * scale
                         val bottom = offY + det.bottomPx * scale
 
                         drawRect(
-                            color = classColor,
+                            color = boxColor,
                             topLeft = Offset(left, top),
                             size = Size(right - left, bottom - top),
                             style = stroke
@@ -1634,95 +1657,20 @@ private fun LiveDetectionUi(
                 }
             }
 
-            // Bottom controls: EV slider + zoom shortcut buttons
-            val cam = camera
-            val maxZoom = cam?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
-            val visibleZoomLevels = listOf(1f, 2f, 3f).filter { it <= maxZoom + 0.1f }
-            val exposureState = cam?.cameraInfo?.exposureState
-            if (cam != null) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(WindowInsets.navigationBars.asPaddingValues())
-                        .padding(bottom = 24.dp, start = 24.dp, end = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // EV compensation slider
-                    if (exposureState?.isExposureCompensationSupported == true) {
-                        val evRange = exposureState.exposureCompensationRange
-                        val evStep = exposureState.exposureCompensationStep.toFloat()
-                        val evValue = exposureIndex * evStep
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "EV ${if (evValue >= 0f) "+" else ""}${"%.1f".format(evValue)}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.width(56.dp)
-                            )
-                            Slider(
-                                value = exposureIndex.toFloat(),
-                                onValueChange = { exposureIndex = it.roundToInt() },
-                                valueRange = evRange.lower.toFloat()..evRange.upper.toFloat(),
-                                modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
-                                    activeTrackColor = Color.White,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.3f)
-                                )
-                            )
-                        }
-                    }
-
-                    // Zoom shortcut buttons
-                    if (visibleZoomLevels.size > 1) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            visibleZoomLevels.forEach { level ->
-                                val isSelected = abs(zoomRatio - level) < 0.15f
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isSelected) Color.White else Color.Black.copy(alpha = 0.5f)
-                                        )
-                                        .clickable {
-                                            val target = level.coerceIn(
-                                                cam.cameraInfo.zoomState.value?.minZoomRatio ?: 1f,
-                                                maxZoom
-                                            )
-                                            cam.cameraControl.setZoomRatio(target)
-                                            zoomRatio = target
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${level.toInt()}×",
-                                        color = if (isSelected) Color.Black else Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(WindowInsets.safeDrawing.asPaddingValues())
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Top bar drawn over the picture, same layout as the end-user app: settings (left),
+                // status (centre), the "detecting" dot (right). The collection-only capture and
+                // burst buttons sit just before the dot. Zoom, exposure and torch are in Settings.
+                // A soft dark gradient keeps the white icons and text readable over bright scenes.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent)
+                            )
+                        )
+                        .padding(WindowInsets.safeDrawing.asPaddingValues())
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -1735,25 +1683,21 @@ private fun LiveDetectionUi(
                         )
                     }
 
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (lastFrameW > 0 && lastFrameH > 0)
-                                "${"%.1f".format(zoomRatio)}× | ${lastDetections.size} det | $lastMs ms"
-                            else
-                                "Detected: —",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
-                        )
-                        val modelLabel = buildString {
-                            append(spec.title)
-                            if (spec.version != null) append(" v${spec.version}")
-                            append(" · ${sourceLabel(spec)}")
+                    // Status between the menu button and the right-hand buttons, only while
+                    // detection is running. Burst progress shows under it.
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (hasPermission && detectionEnabled && camera != null) {
+                            Text(
+                                text = detectionStatusText(lastDetections.size),
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
-                        Text(
-                            text = modelLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.6f)
-                        )
                         if (burstActive) {
                             Text(
                                 text = "Burst: $burstCollected / $burstTarget",
@@ -1763,62 +1707,56 @@ private fun LiveDetectionUi(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (captureActive) {
-                            val captureEnabled = !captureOnCooldown && latestFrame != null && !burstActive
-                            IconButton(
-                                onClick = {
-                                    if (captureOnCooldown || burstActive) return@IconButton
-                                    val frame = latestFrame ?: return@IconButton
-                                    if (quotaReached) {
-                                        Toast.makeText(context, "Storage quota full", Toast.LENGTH_SHORT).show()
-                                        return@IconButton
-                                    }
-                                    captureOnCooldown = true
-                                    scope.launch(Dispatchers.IO) {
-                                        trainingSaver.saveFrameManual(frame, appVersion, spec.id)
-                                    }
-                                    Toast.makeText(context, "Frame saved", Toast.LENGTH_SHORT).show()
-                                    scope.launch {
-                                        delay(1_000)
-                                        captureOnCooldown = false
-                                    }
+                    if (captureActive) {
+                        val captureEnabled = !captureOnCooldown && latestFrame != null && !burstActive
+                        IconButton(
+                            onClick = {
+                                if (captureOnCooldown || burstActive) return@IconButton
+                                val frame = latestFrame ?: return@IconButton
+                                if (quotaReached) {
+                                    Toast.makeText(context, "Storage quota full", Toast.LENGTH_SHORT).show()
+                                    return@IconButton
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = "Capture frame manually",
-                                    tint = if (captureEnabled) Color.White else Color.White.copy(alpha = 0.35f)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    if (burstActive) {
-                                        burstActive = false
-                                    } else {
-                                        burstTargetText = burstTarget.toString()
-                                        showBurstSetupDialog = true
-                                    }
+                                captureOnCooldown = true
+                                scope.launch(Dispatchers.IO) {
+                                    trainingSaver.saveFrameManual(frame, appVersion, spec.id)
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.BurstMode,
-                                    contentDescription = if (burstActive) "Stop burst collection" else "Start burst collection",
-                                    tint = if (burstActive) Color.Yellow else Color.White
-                                )
+                                Toast.makeText(context, "Frame saved", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    delay(1_000)
+                                    captureOnCooldown = false
+                                }
                             }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = "Capture frame manually",
+                                tint = if (captureEnabled) Color.White else Color.White.copy(alpha = 0.35f)
+                            )
                         }
 
-                        val hasFlash = camera?.cameraInfo?.hasFlashUnit() == true
-                        if (hasFlash) {
-                            IconButton(onClick = { torchEnabled = !torchEnabled }) {
-                                Icon(
-                                    imageVector = if (torchEnabled) Icons.Default.FlashlightOff else Icons.Default.FlashlightOn,
-                                    contentDescription = if (torchEnabled) "Turn off torch" else "Turn on torch",
-                                    tint = if (torchEnabled) Color.Yellow else Color.White
-                                )
+                        IconButton(
+                            onClick = {
+                                if (burstActive) {
+                                    burstActive = false
+                                } else {
+                                    burstTargetText = burstTarget.toString()
+                                    showBurstSetupDialog = true
+                                }
                             }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BurstMode,
+                                contentDescription = if (burstActive) "Stop burst collection" else "Start burst collection",
+                                tint = if (burstActive) Color.Yellow else Color.White
+                            )
+                        }
+                    }
+
+                    // Same 48dp footprint as the IconButton so the dot sits level with the menu icon.
+                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        if (hasPermission && detectionEnabled && analysisTick > 0) {
+                            DetectingIndicator(analysisTick = analysisTick)
                         }
                     }
                 }
@@ -1844,6 +1782,43 @@ private fun LiveDetectionUi(
     }
 }
 
+/**
+ * Top-bar status: "DETECTING..." while scanning with nothing found in the latest analysed frame,
+ * "DETECTED" when that frame has detections. Same wording as the end-user app.
+ */
+internal fun detectionStatusText(detectionCount: Int): String =
+    if (detectionCount <= 0) "DETECTING..." else "DETECTED"
+
+/**
+ * Red dot tied to real frame analysis: each time a frame finishes analysis ([analysisTick]
+ * changes) it flashes light red and fades back to dark red. If analysis stalls, it stays dark.
+ */
+@Composable
+private fun DetectingIndicator(analysisTick: Int) {
+    val flash = remember { Animatable(0f) }
+    LaunchedEffect(analysisTick) {
+        flash.snapTo(1f)
+        flash.animateTo(0f, animationSpec = tween(durationMillis = 600))
+    }
+    Box(
+        modifier = Modifier
+            .size(14.dp)
+            .clip(CircleShape)
+            .background(lerp(Color(0xFF8B0000), Color(0xFFFF5252), flash.value))
+            .semantics { contentDescription = "Detecting" }
+    )
+}
+
+/**
+ * Fixed analysis (and saved training frame) size — not a setting, same as the end-user app. HD
+ * 1280×720 is 16:9 like the end-user app's preview, so the full-screen picture is cropped the
+ * same way, and it is one of the dataset's permitted frame sizes (REQ-042).
+ */
+private val ANALYSIS_RESOLUTION = AnalysisResolution.HD
+
+/** Height of the camera screen's top bar: the 48dp settings button + 2×8dp vertical padding. */
+private val TOP_BAR_HEIGHT = 64.dp
+
 // ------------------------
 // CameraX preview + analysis
 // ------------------------
@@ -1859,7 +1834,6 @@ private fun CameraPreviewWithAnalysis(
     appVersion: String,
     modelId: String,
     scoreThreshold: Float,
-    analysisResolution: AnalysisResolution,
     scanIntervalMs: Int,
     isDetectionEnabled: Boolean,
     onProcessingChanged: (Boolean) -> Unit,
@@ -1885,24 +1859,34 @@ private fun CameraPreviewWithAnalysis(
 
     val previewView = remember {
         PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FIT_CENTER
+            scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
+    // Results are posted from the analysis thread to the main thread; one can still be queued
+    // when this composable leaves (Settings opened, app closed). Drop such late callbacks —
+    // otherwise they reach already-released resources (e.g. the beep's ToneGenerator).
+    val alive = remember { AtomicBoolean(true) }
+
     DisposableEffect(Unit) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
+        // This screen's own use cases. The camera provider is process-wide, so on dispose only
+        // these are unbound: unbindAll() there also killed the camera of a newer activity that
+        // had already bound (e.g. Samsung relaunching the app after an update, then a second
+        // launch) and left the picture black with no analysis.
+        var boundUseCases: Array<androidx.camera.core.UseCase> = emptyArray()
 
         val listener = Runnable {
+            if (!alive.get()) return@Runnable // left before the provider was ready: don't bind
             val cameraProvider = cameraProviderFuture.get()
 
             // Pin aspect ratio as well as size: with only a bound size CameraX prefers 4:3, so "HD"
             // would come back as 1280×960. Preview shares the ratio because the detection overlay
             // is mapped onto it assuming the same aspect as the analysis frame.
-            val aspectRatio = if (analysisResolution.isWide) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
-            else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+            val aspectRatio = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
 
             val preview = Preview.Builder()
                 .setResolutionSelector(
@@ -1918,7 +1902,7 @@ private fun CameraPreviewWithAnalysis(
                         .setAspectRatioStrategy(aspectRatio)
                         .setResolutionStrategy(
                             ResolutionStrategy(
-                                android.util.Size(analysisResolution.width, analysisResolution.height),
+                                android.util.Size(ANALYSIS_RESOLUTION.width, ANALYSIS_RESOLUTION.height),
                                 ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
                             )
                         )
@@ -1944,7 +1928,7 @@ private fun CameraPreviewWithAnalysis(
 
                     busy = true
                     lastRun = now
-                    mainExecutor.execute { onProcessingChangedState(true) }
+                    mainExecutor.execute { if (alive.get()) onProcessingChangedState(true) }
 
                     val t0 = System.nanoTime()
 
@@ -1956,8 +1940,9 @@ private fun CameraPreviewWithAnalysis(
                         scoreThreshold = thresholdState
                     )
 
-                    // Perform OCR on detected plates
-                    if (dets.isNotEmpty()) {
+                    // Perform OCR on detected plates (skipped once the screen has left: the
+                    // recognizer is closed then and the result would be dropped anyway).
+                    if (dets.isNotEmpty() && alive.get()) {
                         dets = dets.map { detection ->
                             try {
                                 val croppedPlate = plateOCRState.cropToBounds(
@@ -1971,10 +1956,13 @@ private fun CameraPreviewWithAnalysis(
                                 if (croppedPlate !== rotated) {
                                     runCatching { croppedPlate.recycle() }
                                 }
-                                if (ocrResult != null) {
+                                // Only a number resolved against a known plate format is
+                                // shown; unresolved OCR text stays in the debug log (REQ-045).
+                                val plate = ocrResult?.plate
+                                if (plate != null) {
                                     detection.copy(
-                                        ocrText = ocrResult.text,
-                                        ocrConfidence = ocrResult.confidence
+                                        ocrText = plate.formatted,
+                                        ocrConfidence = plate.confidence
                                     )
                                 } else {
                                     detection
@@ -1993,7 +1981,7 @@ private fun CameraPreviewWithAnalysis(
                             } else {
                                 trainingSaver.saveFrameManual(rotated, appVersionState, modelIdState)
                             }
-                            mainExecutor.execute { onBurstFrameSavedState?.invoke() }
+                            mainExecutor.execute { if (alive.get()) onBurstFrameSavedState?.invoke() }
                         }
                         collectTrainingDataState && dets.isNotEmpty() -> {
                             trainingSaver.saveFrame(rotated, dets, appVersionState, modelIdState)
@@ -2007,15 +1995,21 @@ private fun CameraPreviewWithAnalysis(
                         rotated?.copy(rotated.config ?: Bitmap.Config.ARGB_8888, false)
                     else null
 
+                    val frameW = rotated.width
+                    val frameH = rotated.height
                     mainExecutor.execute {
+                        if (!alive.get()) {
+                            frameCopy?.recycle()
+                            return@execute
+                        }
                         if (frameCopy != null) onLatestFrameState?.invoke(frameCopy)
-                        onResultState(dets, rotated.width, rotated.height, ms)
+                        onResultState(dets, frameW, frameH, ms)
                     }
                 } catch (t: Throwable) {
                     Log.e("CameraAnalysis", "Analyzer failed", t)
                 } finally {
                     busy = false
-                    mainExecutor.execute { onProcessingChangedState(false) }
+                    mainExecutor.execute { if (alive.get()) onProcessingChangedState(false) }
                     imageProxy.close()
 
                     // reduce memory pressure, avoid double recycle
@@ -2034,15 +2028,20 @@ private fun CameraPreviewWithAnalysis(
                 preview,
                 imageAnalysis
             )
+            boundUseCases = arrayOf(preview, imageAnalysis)
             mainExecutor.execute {
-                onCameraReady(boundCamera, previewView.meteringPointFactory)
+                if (alive.get()) onCameraReady(boundCamera, previewView.meteringPointFactory)
             }
         }
 
         cameraProviderFuture.addListener(listener, mainExecutor)
 
         onDispose {
-            runCatching { cameraProviderFuture.get().unbindAll() }
+            alive.set(false)
+            val useCases = boundUseCases
+            if (useCases.isNotEmpty()) {
+                runCatching { cameraProviderFuture.get().unbind(*useCases) }
+            }
             analysisExecutor.shutdown()
         }
     }

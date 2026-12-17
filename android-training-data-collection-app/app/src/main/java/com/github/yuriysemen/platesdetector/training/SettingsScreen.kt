@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import kotlin.math.roundToInt
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.unit.dp
@@ -74,10 +76,12 @@ fun SettingsScreen(
     onCollectTrainingDataChange: (Boolean) -> Unit,
     collectFirstTimeShown: Boolean,
     onCollectFirstTimeShownAck: () -> Unit,
-    analysisResolution: AnalysisResolution,
-    onAnalysisResolutionChange: (AnalysisResolution) -> Unit,
     scanIntervalMs: Int,
     onScanIntervalMsChange: (Int) -> Unit,
+    exposureIndex: Int,
+    onExposureIndexChange: (Int) -> Unit,
+    torchEnabled: Boolean,
+    onTorchEnabledChange: (Boolean) -> Unit,
     onNavigateToContribute: () -> Unit,
     onSignIn: () -> Unit,
     onOpenBackendConfig: () -> Unit,
@@ -115,7 +119,12 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Settings", style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = applySelection) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text("Settings", style = MaterialTheme.typography.titleLarge)
+            }
 
             if (sessionExpired) {
                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -307,29 +316,12 @@ fun SettingsScreen(
                 steps = SCAN_OPTIONS.lastIndex - 1
             )
 
-            // Analysis resolution
-            Text("Analysis resolution", style = MaterialTheme.typography.titleMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                AnalysisResolution.entries.forEach { res ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onAnalysisResolutionChange(res) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RadioButton(
-                            selected = analysisResolution == res,
-                            onClick = { onAnalysisResolutionChange(res) }
-                        )
-                        Column {
-                            Text(res.label, style = MaterialTheme.typography.bodyMedium)
-                            Text(res.detail, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
+            CameraControlsSection(
+                exposureIndex = exposureIndex,
+                onExposureIndexChange = onExposureIndexChange,
+                torchEnabled = torchEnabled,
+                onTorchEnabledChange = onTorchEnabledChange
+            )
 
             if (showLogDialog) {
                 AlertDialog(
@@ -468,6 +460,57 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Exposure compensation and torch — moved here from the camera screen so the live preview stays
+ * uncluttered (same as the end-user app). Values are applied to the camera when detection resumes.
+ */
+@Composable
+private fun CameraControlsSection(
+    exposureIndex: Int,
+    onExposureIndexChange: (Int) -> Unit,
+    torchEnabled: Boolean,
+    onTorchEnabledChange: (Boolean) -> Unit
+) {
+    val caps = rememberBackCameraCapabilities() ?: return
+    val showExposure = caps.exposureSupported && caps.exposureMaxIndex > caps.exposureMinIndex
+    if (!showExposure && !caps.hasFlash) return
+
+    Text("Camera", style = MaterialTheme.typography.titleMedium)
+
+    if (showExposure) {
+        val index = exposureIndex.coerceIn(caps.exposureMinIndex, caps.exposureMaxIndex)
+        val ev = index * caps.exposureStep
+        Text(
+            "Exposure: EV ${if (ev >= 0f) "+" else ""}${"%.1f".format(Locale.ROOT, ev)}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Slider(
+            value = index.toFloat(),
+            onValueChange = { onExposureIndexChange(it.roundToInt()) },
+            valueRange = caps.exposureMinIndex.toFloat()..caps.exposureMaxIndex.toFloat(),
+            steps = (caps.exposureMaxIndex - caps.exposureMinIndex - 1).coerceAtLeast(0)
+        )
+    }
+
+    if (caps.hasFlash) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onTorchEnabledChange(!torchEnabled) },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Flashlight", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "On while detecting; turns off when the app is in the background",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Switch(checked = torchEnabled, onCheckedChange = onTorchEnabledChange)
         }
     }
 }
