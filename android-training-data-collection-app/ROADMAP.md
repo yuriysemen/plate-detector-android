@@ -49,6 +49,7 @@
 ### UI
 - [x] Settings screen (model picker, confidence slider, scan interval picker, Camera section (auto exposure for plates, exposure, flashlight), back arrow, model activity log with "Check now" + "Details"; "Contribute data" row when signed in, "Sign in" row when signed out; "session expired" card)
 - [x] "No models" error screen — Retry + Sign in / Sign out (REQ-027)
+- [x] Launcher icon and name (2026-12-17) — the end-user app's icon (navy, Ukraine outline, gate barrier, plate in green corners) plus an amber database badge marking it as the collection app, adaptive with a monochrome layer, replacing the template robot; label renamed "Plates Detector (Training)" → "Car Plate Training". Installed on the SM-A266B; home screen not checked
 
 ### Training data collection
 - [x] Opt-in "Contribute data" row in Settings (Switch + summary + tap-to-navigate to ContributeScreen); default off; persisted in SharedPreferences (`collect_training_data`)

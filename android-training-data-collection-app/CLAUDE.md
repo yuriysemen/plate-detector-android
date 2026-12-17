@@ -83,6 +83,8 @@ The app is entirely single-Activity Compose. `MainActivity` renders `LivePlateDe
 
 **Backup:** `android:allowBackup="false"` — no cloud Auto Backup, no `adb backup`. `res/xml/data_extraction_rules.xml` also excludes `training_data/`, `exports/`, `models/`, `upload_log.json` and the Cognito prefs from Android 12+ device-to-device transfer.
 
+**Launcher icon:** the adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` → `drawable/ic_launcher_{foreground,background,monochrome}.xml`) and the legacy `mipmap-*/ic_launcher.png` files come from `icon_source/icon_collect.py`. It loads the end-user app's `play_assets/source/icon4.py` for the artwork and adds only the amber database badge, so re-run it after the end-user icon changes. It writes the XMLs and `legacy.svg` into its working folder; the PNGs (48/72/96/144/192) are rendered from `legacy.svg` with headless Chrome. The background drawable is a copy of the end-user app's. The app label is "Car Plate Training".
+
 **Processing guard:** detection is disabled when the app is not in the foreground (`ON_STOP`).
 
 ## Commit preparation
