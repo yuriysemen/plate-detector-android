@@ -1,32 +1,50 @@
 App name: Car Plate Detector
 Short description: Detect and read license plates in real time, fully on your phone.
 Full description: >
-Car Plate Detector finds vehicle license plates in the live camera view, reads the plate number and shows it on screen. Everything runs on your phone: no account, no internet, nothing is stored or uploaded.
+Point your phone at a car and Car Plate Detector finds the license plate in the live camera picture, reads the number and shows it on screen within a moment. Everything happens on the phone itself: there is no account, no internet connection and nothing is saved.
 
-WHAT IT DOES
-- Detects license plates in the full-screen live camera view
-- Reads the plate number and shows it formatted, for example AA 2345 BC (Ukrainian and EU plate formats)
-- Draws a green box when the number matches a known plate format, red otherwise
-- Sets the camera exposure on the plate, so reflective plates at night aren't washed out
-- Pinch to zoom for distant plates; tap to focus
-- Beeps when a plate is detected (uses the media volume)
-- Settings: detection confidence, scan interval, flashlight and exposure
+HOW IT WORKS
+- Open the app and point the camera at a vehicle. There is nothing to set up.
+- A box appears around each plate the app finds.
+- When the number is read and matches a known plate format, the box turns green and the number is shown above it, for example AA 2345 BC. A red box means a plate was found but its number couldn't be read reliably.
+- A short beep tells you a plate was found, even when you aren't looking at the screen.
 
-PRIVACY
-- Works fully offline: the app has no internet permission
-- No sign-in, no data collected, no camera frames saved
+READS UKRAINIAN AND EUROPEAN PLATES
+- Ukrainian plates, plus formats from Poland, Germany, Czechia, Slovakia, Hungary, Romania, Bulgaria, Lithuania, Latvia, Estonia, France, Italy, Spain, Portugal, Belgium and the Netherlands.
+- Uses the plate format to fix characters that look alike, such as 8 and B or 0 and O.
 
-NOTES ON ACCURACY
-Detection and reading quality depend on lighting, camera angle, distance, motion blur and plate visibility.
+MADE FOR REAL CONDITIONS
+- Sets the camera exposure on the plate itself, so bright reflective plates at night stay readable.
+- Pinch to zoom in on distant plates; the camera's zoom is used, so the app sees real detail.
+- Tap the picture to focus.
+- Settings let you adjust detection confidence, how often the picture is scanned, the flashlight and the exposure.
+
+PRIVATE BY DESIGN
+- Works fully offline: the app has no internet permission, so nothing can leave your phone.
+- No sign-in and no data collected.
+- Camera frames are analysed in memory and never stored.
+
+GOOD TO KNOW
+Recognition depends on light, angle, distance, motion and how clean the plate is. Hold the phone steady, keep the plate reasonably large in the picture, and use zoom for plates further away.
 
 PERMISSIONS
-- Camera: required for real-time detection.
+- Camera: needed to detect plates in real time.
 ---
+
+Release notes (Play Console > Release > What's new, max 500 characters):
+<en-US>
+• Finds license plates in the live camera view and reads the number
+• Shows Ukrainian and EU numbers formatted, e.g. AA 2345 BC; the box turns green when the number matches a known format
+• Sets exposure on the plate, so reflective plates stay readable at night
+• Pinch to zoom, tap to focus, flashlight in Settings
+• Works fully offline: no account, no internet, nothing stored
+</en-US>
 
 Graphics (Play Console > Main store listing > Graphics; files in this folder):
 App icon (512x512): icon_512.png
 Feature graphic (1024x500): feature_graphic_1024x500.png
 Phone screenshots: screenshots/01_detection_1920x1080.png, screenshots/02_zoom_1920x1080.png
-7-inch and 10-inch tablet screenshots: the same two files
+7-inch tablet screenshots: screenshots/tablet_7in_detection_1920x1080.png, screenshots/tablet_7in_zoom_1920x1080.png
+10-inch tablet screenshots: screenshots/tablet_10in_detection_2560x1440.png, screenshots/tablet_10in_zoom_2560x1440.png
 (Play recommends at least 4 phone screenshots for promotion; only 2 so far.)
 
