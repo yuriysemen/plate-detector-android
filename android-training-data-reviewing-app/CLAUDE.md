@@ -175,6 +175,17 @@ in a dialog with its final YOLO boxes overlaid (reusing `ReviewScreen`'s `fitRec
 and the same box-drawing approach, just non-interactive). `CurationViewModel.closeDoneViewer()`
 deletes the temp download — nothing about viewing a Done package leaves a lasting local copy.
 
+## Launcher icon
+
+The adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` → `drawable/ic_launcher_{foreground,background,monochrome}.xml`)
+and the legacy `mipmap-*/ic_launcher.png` files come from `icon_source/icon_curate.py`: the
+collection app's icon (end-user artwork + amber data badge, from
+`../android-training-data-collection-app/icon_source/icon_collect.py`) plus a red reject cross and a
+green accept tick. Re-run it after either of those icons changes; it writes the XMLs and
+`legacy.svg` into its working folder, and the PNGs (48/72/96/144/192) are rendered from
+`legacy.svg` with headless Chrome. The background drawable is a copy of the end-user app's. The
+app label is "Car Plate Curation".
+
 ## Infra
 
 `../aws-training-infra/aws/template.yaml` — `CuratorRole`, `CuratorGroup`, and a `Type: Token` entry in
