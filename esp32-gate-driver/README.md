@@ -6,15 +6,17 @@ Bluetooth LE to open the gate, and reads the gate's state from two reed switches
 
 Specification: [REQ-047](../requirements/REQ-047-draft-esp32-gate-driver.md). Firmware design:
 [DESIGN.md](DESIGN.md). **Status:** firmware 0.1.0 is written and unit-tested, and has been flashed
-and tested over USB serial on an ESP32 DevKit V1. The Bluetooth link to the phone and the gate
-installation haven't been tested yet.
+and tested over USB serial on an ESP32 DevKit V1. The Bluetooth link to the phone (pairing, signed
+commands, reed inputs, reconnect) was tested with ResiPark on 2026-12-22. Relays, real reed switches
+and the gate installation haven't been tested yet.
 
 ## What it does
 
 - **Relay 1 = OPEN**: a 0.5 s pulse, like pressing the gate's button. The gate's remote and
   control panel keep working.
-- **Closing, chosen in the app:** either the gate closes by itself (default), or **relay 3 = CLOSE**
-  closes it 20 s (set on the phone) after it's fully open. The countdown runs on the ESP32.
+- **Relay 3 = CLOSE (auto-close, always on):** closes the gate N s (default 20, set on the phone)
+  after it's fully open, **only if the app opened it**; a remote or control-panel opening is left
+  alone. The countdown runs on the ESP32. If the gate closes by itself, leave relay 3 unwired.
 - **Relay 2 = siren**, with a 60 s automatic cut-off. Relay 4 is reserved.
 - **Two reed switches**: gate fully closed / fully open.
 - **Bluetooth LE**, paired with a passkey and signed commands, so only your phone can open the gate.
@@ -125,6 +127,11 @@ pio device monitor -b 115200                  # serial console; type HELP
 that you paste into ResiPark → ⋮ → Gate controller… → Shared secret. Keep a copy: re-flashing with a
 new `secrets.h` means pairing the phone again and entering the new secret.
 
+Without `src/secrets.h` the build uses `src/secrets_dev.h`: development PIN **191776** and a
+development secret that ResiPark also has built in (leave the app's secret field empty). Both are
+public in the repo, so **use your own `secrets.h` for an installed gate.** The boot log says which
+one is in use (`Secrets: secrets.h` / `Secrets: secrets_dev.h`).
+
 ## Serial console
 
 Plug the board into the Mac (USB is the only power source on the bench), open the monitor, and type:
@@ -134,7 +141,7 @@ Plug the board into the Mac (USB is the only power source on the bench), open th
 | `OPEN` | Relay 1 clicks for 0.5 s. Another `OPEN` within 1 s → `ERR busy` |
 | `CLOSE` | Relay 3 pulse, only when auto-close is on (otherwise `ERR disabled`) |
 | `SIREN ON` / `SIREN OFF` | Relay 2; turns itself off after 60 s |
-| `CONFIG AUTOCLOSE 20` / `CONFIG AUTOCLOSE OFF` | "App closes the gate" after 20 s / off; kept in flash |
+| `CONFIG AUTOCLOSE 20` / `CONFIG AUTOCLOSE OFF` | Close delay 20 s / auto-close off (bench only; the app turns it back on); kept in flash, default 20 |
 | `HOLD 30` | Make a running auto-close countdown at least 30 s |
 | `STATE` / `INFO` | Print the state JSON / firmware info |
 | `UNPAIR` | Forget all paired phones (also: hold BOOT for 10 s) |
@@ -147,12 +154,12 @@ Every state change prints a `STATE {...}` line: exactly what the phone receives.
 2. `OPEN`: relay 1's LED lights for half a second. Power-cycle: no relay clicks while booting.
 3. Reed switches: wire one to GPIO 18 and GND, one to GPIO 19 and GND. Bring a magnet to each:
    `STATE` shows `closed`, `open`, `between` (no magnet) or `fault` (both).
-4. Auto-close: `CONFIG AUTOCLOSE 20`, then magnet on the "open" reed. After 20 s relay 3 clicks
-   once. Take the magnet away from the "closed" reed for 30 s more: `close_failed` becomes 1.
-   `CONFIG AUTOCLOSE OFF` afterwards.
-5. Phone: in ResiPark → ⋮ → Gate controller…, choose Bluetooth gate controller → Find controllers
-   nearby → tap ResiPark-Gate. Enter the PIN from `secrets.h` in the system pairing dialog, then
-   save the shared secret. The status turns to "Gate controller connected"; Open makes relay 1 click.
+4. Auto-close: `CONFIG AUTOCLOSE 20`, `OPEN`, then magnet on the "open" reed. After 20 s relay 3
+   clicks once. Keep the magnet away from the "closed" reed for 30 s more: `close_failed` becomes 1.
+   Magnet on the "open" reed without `OPEN` first (a remote opening): relay 3 stays quiet.
+5. Phone: in ResiPark → ⋮ → Gate controller… → Find controllers nearby → tap ResiPark-Gate. Enter
+   the PIN in the system pairing dialog, and the shared secret if you made your own `secrets.h`.
+   The status turns to "Gate controller connected"; Open makes relay 1 click.
 6. Range: put the board where it will be mounted and the phone where the camera will be. The scan
    list shows the signal: −80 dBm or stronger is fine. Weaker: use an ESP32-WROOM-32**U** with an
    external antenna.
@@ -165,8 +172,8 @@ electrician.
 1. **Read the gate operator's manual first.** Find:
    - the OPEN (or PP / START / step-by-step) push-button terminals;
    - the 24 V accessory output and how much current it allows;
-   - for "App closes the gate": a separate CLOSE input. If the operator only has one PP input, don't
-     use that mode: the same pulse would open and close.
+   - for auto-close by the app: a separate CLOSE input. If the operator only has one PP input,
+     leave relay 3 unwired: the same pulse would open and close.
 2. **Power off the gate operator** while wiring.
 3. **24 V in:** gate 24 V AUX → 1–2 A fuse → XL4015 (set to **5.0 V** with a multimeter before
    connecting) → board **VIN** and relay **VCC**; common **GND**.
@@ -176,10 +183,10 @@ electrician.
    leaf, within the switch's working gap at both ends. Wires to GPIO 18 / 19 and GND.
 6. **Siren (optional):** relay 2 switches the siren's + supply (24 V straight, or 12 V from a second
    XL4015).
-7. **Relay 3 (only for "App closes the gate"):** COM/NO → the operator's CLOSE terminals. Check that
-   the operator's **photocells are connected and stop/reverse a closing gate** before enabling the
-   mode in the app.
-8. Power on. In the app: Open → the gate opens; it closes (by itself or after the app's delay); the
+7. **Relay 3 (skip if the gate closes by itself):** COM/NO → the operator's CLOSE terminals. Check
+   that the operator's **photocells are connected and stop/reverse a closing gate** before wiring it.
+   Set the close delay in ResiPark → ⋮ → Gate controller….
+8. Power on. In the app: Open → the gate opens; it closes after the delay (or by itself); the
    panel follows the reeds. Open with the gate's own remote → "Gate opened by remote or control
-   panel" in the log.
+   panel" in the log, and no auto-close from the board.
 9. Close the box: cable glands, the box away from direct rain, the antenna side not against metal.

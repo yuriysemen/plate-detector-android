@@ -26,9 +26,10 @@ its history is what most of this app's `ROADMAP.md` used to describe.
 The working directory for the Android project is `android-resident-park-app/` (this folder); Gradle
 commands must be run from here.
 
-See `../requirements/REQ-039-done-end-user-app-scope-and-deployment.md` for this app's
-purpose/scope/deployment-status summary (one of three separate apps in this repo — this is the one
-actually published to Google Play).
+ResiPark is **not published**. `../requirements/REQ-039-done-end-user-app-scope-and-deployment.md`
+describes the end-user app it was copied from; the gate system is specified in REQ-047. Some
+sections below (Play Store, R8 checks, launcher icon and store graphics) were inherited from the
+end-user app and matter only if ResiPark is ever released.
 
 ## Build commands
 

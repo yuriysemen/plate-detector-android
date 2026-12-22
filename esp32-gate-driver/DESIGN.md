@@ -139,7 +139,9 @@ state change is an event for `AutoClose` and `StateReporter`.
 
 ### 4.3 Auto-close (`AutoClose`)
 
-Active only when `Settings.autoCloseS > 0` ("App closes the gate" mode).
+Always on in use (default 20 s; the app keeps it at its setting, 5–300 s). Only
+`CONFIG AUTOCLOSE OFF` from the USB serial console disables it, for the bench. A gate that closes
+by itself has relay 3 left unwired.
 
 ```
                  mode off (CONFIG AUTOCLOSE OFF)  → any state ─► DISABLED
@@ -271,7 +273,7 @@ mac16 = first 16 hex chars of HMAC-SHA256(secret, nonce || " " || counter || " "
 
 | Key | Type | Default | Set by |
 |---|---|---|---|
-| `autoclose_s` | u16 | 0 (off) | `CONFIG AUTOCLOSE` |
+| `autoclose_s` | u16 | 20 (`DEFAULT_AUTOCLOSE_S`; 0 = off) | `CONFIG AUTOCLOSE` |
 | `boot_count` | u32 | 0 | incremented at boot (diagnostics, in `info`) |
 
 Fixed things stay in `gate_config.h` and `secrets.h` and change only by re-flashing: pins, reed level, pulse lengths,
@@ -286,8 +288,9 @@ value actually changes.
 2. Serial at 115200. Print the version, pin map, reed mode and reset reason.
 3. Load settings from NVS.
 4. Reeds: `INPUT_PULLUP`; read and debounce for 60 ms to get a real starting state.
-5. Auto-close: if the mode is on and the gate is OPEN, start COUNTING.
-6. BLE: init NimBLE, security, service, generate the nonce, start advertising.
+5. Auto-close: load the delay; nothing is armed, so a gate found OPEN is left alone.
+6. BLE: init NimBLE, security, service, generate the nonce, start advertising (restarted on every
+   disconnect, and by a 5 s self-check if it ever stops). A new nonce on every connection.
 7. Start the watchdog. Enter `loop()`.
 
 ---
@@ -301,7 +304,7 @@ value actually changes.
 | S3 | No relay stays on longer than its pulse or limit | `PulseOutput`, `SirenLogic` | unit |
 | S4 | No OPEN without an authenticated command (or USB serial) | `CommandAuth`, BLE security | unit + bench with nRF Connect |
 | S5 | A replayed command is rejected | counter + nonce | unit |
-| S6 | CLOSE only in "App closes the gate" mode | `Dispatcher`, `AutoClose` | unit |
+| S6 | CLOSE only while auto-close is on, and the countdown only for openings by the app | `Dispatcher`, `AutoClose` | unit |
 | S7 | Losing the phone changes nothing at the gate, except a running countdown finishing | no link-loss handlers act on relays | unit + bench |
 | S8 | A hung loop resets the board, and S1 applies | watchdog | bench (debug command `HANG`, debug builds only) |
 
@@ -348,14 +351,15 @@ GateController ──uses──► GateDevice (interface, exists)
 - **Connection health:** the controller sends `state` at least every 5 s, so the app needs no `PING`.
   No `state` for 15 s → offline; offline for 10 s more → "Gate controller offline" alert. Reconnect
   with back-off: 1, 2, 5, 10 s, then every 10 s.
-- **Settings → Gate:**
-  - "Pair gate controller": scan list with RSSI, passkey entry by the system pairing dialog, secret
-    entry by typing or scanning a QR;
-  - Gate closing: "by itself" / "App closes after N s".
+- **⋮ → Gate controller…:**
+  - scan list with RSSI, passkey entry by the system pairing dialog, secret entry by typing
+    (empty = the built-in development secret);
+  - "Close the gate after N s" (5–300, default 20); no on/off choice.
 - **Countdown and hold:** the panel shows "Closes in N s" from `autoclose_in`. While a plate is in
   view during a countdown, the app sends `HOLD <close delay>` (e.g. `HOLD 20`), at most every 3 s.
-- The app's own logic (`GateController`, access list, plate decisions) is unchanged. It sees a
-  `GateDevice` either way.
+- The app's own logic (`GateController`, access list, plate decisions) sees only a `GateDevice`.
+  It raises "Not opened" for an Open while offline, logs the board's `ERR …` refusals, and has an
+  "Every car allowed" switch (exit camera).
 
 ---
 
