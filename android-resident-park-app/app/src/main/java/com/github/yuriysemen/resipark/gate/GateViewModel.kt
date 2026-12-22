@@ -45,7 +45,8 @@ data class GateUiState(
     val autoCloseInMs: Long?,
     /** In the order they were added. */
     val accessList: List<AccessEntry>,
-    val callNumber: String,
+    /** Every car opens the gate (exit camera); the access list is ignored. */
+    val everyCarAllowed: Boolean,
     val link: GateLinkUi,
 )
 
@@ -53,7 +54,7 @@ data class GateUiState(
  * Owns the gate device and its [GateController] for the whole activity, so the gate keeps its state
  * (and its log) while Settings is open or the screen rotates. The device is the real gate through
  * the ESP32 controller ([BleGateDevice] + [BleGateClient]), set up in "Gate controller…". The
- * access list, the "call" number and the gate settings are kept in SharedPreferences. Everything
+ * access list, and the gate settings are kept in SharedPreferences. Everything
  * runs on the main thread.
  */
 class GateViewModel(app: Application) : AndroidViewModel(app) {
@@ -77,14 +78,15 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
     private var found: List<FoundController> = emptyList()
 
     private var accessList: List<AccessEntry> = loadAccessList()
-    private var callNumber: String = prefs.getString(KEY_CALL_NUMBER, "").orEmpty()
+    private var everyCarAllowed: Boolean = prefs.getBoolean(KEY_EVERY_CAR, false)
 
     private val _state = MutableStateFlow(buildState())
     val state: StateFlow<GateUiState> = _state.asStateFlow()
 
     init {
-        prefs.edit { remove(KEY_LEGACY_SOURCE) }
+        prefs.edit { remove(KEY_LEGACY_SOURCE); remove("call_number") }  // both features removed
         controller.accessList = accessList
+        controller.everyCarAllowed = everyCarAllowed
         client?.start()
         viewModelScope.launch {
             while (isActive) {
@@ -98,16 +100,27 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
     fun open() = act { controller.open(now(), "button") }
     fun toggleSiren() = act { controller.setSiren(!_state.value.gate.sirenOn, "button") }
     fun acknowledgeAlerts() = act { controller.acknowledgeAlerts() }
-    fun logCall() = act { controller.logCall(callNumber.ifBlank { "(no number set)" }) }
 
     fun openForDenied() = act { controller.acceptDenied(now()) }
 
-    /** Plate numbers resolved in one camera frame. */
-    fun onPlatesRecognized(plates: List<String>) {
-        if (plates.isEmpty()) return
-        // A car is still in front of the gate: don't let an app-controlled close start now.
-        if (gate.autoCloseInMs != null) gate.hold(HOLD_WHILE_IN_VIEW_S)
-        act { plates.forEach { controller.onPlateRecognized(it, now()) } }
+    /** Plate numbers resolved in one camera frame, and how many plates in it weren't read. */
+    fun onPlatesRecognized(plates: List<String>, unread: Int = 0) {
+        if (plates.isEmpty() && unread == 0) return
+        // A car is still in front of the gate: the countdown runs again from the user's close
+        // delay (it only ever extends, never shortens). Not a fixed 10 s: with a 5 s delay that
+        // doubled the wait after a second scan.
+        if (gate.autoCloseInMs != null) gate.hold(autoCloseS)
+        act {
+            plates.forEach { controller.onPlateRecognized(it, now()) }
+            if (unread > 0 && plates.isEmpty()) controller.onUnreadPlate(now())
+        }
+    }
+
+    fun setEveryCarAllowed(on: Boolean) = act {
+        everyCarAllowed = on
+        controller.everyCarAllowed = on
+        prefs.edit { putBoolean(KEY_EVERY_CAR, on) }
+        controller.logInfo(if (on) "Every car allowed: on" else "Every car allowed: off (access list)")
     }
 
     /**
@@ -139,11 +152,6 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         accessList = accessList.filter { it.isActive(now) }
         saveAccessList()
-    }
-
-    fun setCallNumber(number: String) = act {
-        callNumber = number.trim()
-        prefs.edit { putString(KEY_CALL_NUMBER, callNumber) }
     }
 
     // ---- Gate controller settings ----
@@ -212,7 +220,7 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         gate = controller.snapshot(),
         autoCloseInMs = gate.autoCloseInMs,
         accessList = accessList,
-        callNumber = callNumber,
+        everyCarAllowed = everyCarAllowed,
         link = GateLinkUi(
             linkState = bleDevice?.linkState ?: LinkState.NOT_SET_UP,
             address = address,
@@ -256,7 +264,10 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
     private fun rebuildGate() {
         client?.stop()
         gate = buildDevice()
-        controller = GateController(gate).also { it.accessList = accessList }
+        controller = GateController(gate).also {
+            it.accessList = accessList
+            it.everyCarAllowed = everyCarAllowed
+        }
         client?.start()
     }
 
@@ -304,13 +315,12 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         const val PREFS = "gate_prefs"
         const val KEY_ACCESS_LIST = "access_list"
         const val KEY_LEGACY_RESIDENTS = "residents"
-        const val KEY_CALL_NUMBER = "call_number"
         /** Earlier builds: "dummy gate" or "Bluetooth". No longer read; removed on start. */
         const val KEY_LEGACY_SOURCE = "gate_source"
         const val KEY_ADDRESS = "gate_address"
         const val KEY_SECRET = "gate_secret"
+        const val KEY_EVERY_CAR = "every_car_allowed"
         const val KEY_AUTO_CLOSE_S = "gate_auto_close_s"
-        const val HOLD_WHILE_IN_VIEW_S = 10
         const val TICK_MS = 100L
         val DEMO_PLATES = listOf("AA 1234 BC", "KA 0001 AB")
 

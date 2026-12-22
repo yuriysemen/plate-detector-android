@@ -82,6 +82,8 @@ class GateController(
         val plateCooldownMs: Long = 120_000L,
         /** An allowed car seen again while the gate is closed or closing re-opens it, at most this often. */
         val reopenMinMs: Long = 5_000L,
+        /** "Every car allowed": frames with an unread plate needed before the gate opens for it. */
+        val unreadConfirmFrames: Int = 2,
         /**
          * A plate is rejected only after the same reading came this many times, each within
          * [confirmWindowMs] of the previous one: one OCR misread must not produce a rejection.
@@ -97,6 +99,12 @@ class GateController(
 
     /** Plates allowed to open the gate, permanent or until a date. */
     var accessList: List<AccessEntry> = emptyList()
+
+    /**
+     * "Every car allowed" (e.g. a camera at the exit): every plate opens the gate as if it were on
+     * the access list, and so does a plate that can't be read ([onUnreadPlate]).
+     */
+    var everyCarAllowed: Boolean = false
 
     /** The app has sent OPEN and the gate hasn't reached the open end yet. */
     private var appOpening = false
@@ -135,6 +143,7 @@ class GateController(
     fun open(nowMs: Long, reason: String) {
         log(EventKind.COMMAND, "Open: $reason")
         lastDeniedPlate = null
+        lastOpenAtMs = nowMs
         if (!device.online) {
             // Never silently: the car (or the person at the panel) is waiting.
             raise(AlertType.NOT_OPENED, "Not opened ($reason): gate controller not connected")
@@ -162,7 +171,6 @@ class GateController(
         log(EventKind.INFO, "Alerts acknowledged")
     }
 
-    fun logCall(who: String) = log(EventKind.INFO, "Calling $who")
 
     // ---- Plates ----
 
@@ -186,7 +194,12 @@ class GateController(
         val wallNow = wallClock()
         val matches = accessList.filter { it.key == key }
         val active = matches.firstOrNull { it.isActive(wallNow) }
-        if (active != null) {
+        val allowedNote: String? = when {
+            active != null -> active.note
+            everyCarAllowed -> EVERY_CAR_NOTE
+            else -> null
+        }
+        if (allowedNote != null) {
             pendingRejects.remove(key)
             if (recentlyHandled) {
                 val status = status()
@@ -200,11 +213,11 @@ class GateController(
                 return
             }
             plateSeenAtMs[key] = nowMs
-            val who = active.note.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-            val until = active.validUntilMs?.let { ", until ${AccessDates.format(it)}" }.orEmpty()
+            val who = allowedNote.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+            val until = active?.validUntilMs?.let { ", until ${AccessDates.format(it)}" }.orEmpty()
             log(EventKind.ACCESS_GRANTED, "Allowed $plate$who$until")
             dropRejectedLookalikes(key)
-            addRecent(plate, PlateDecision.AUTO_ACCEPTED, active.note.ifBlank { "on the list" })
+            addRecent(plate, PlateDecision.AUTO_ACCEPTED, allowedNote.ifBlank { "on the list" })
             letIn(key, plate, nowMs)
             return
         }
@@ -271,6 +284,28 @@ class GateController(
         openedForAtMs[key] = nowMs
         open(nowMs, "manual, for $plate")
     }
+
+    /**
+     * A plate was detected but its number couldn't be read. Only acts in [everyCarAllowed] mode:
+     * after [Config.unreadConfirmFrames] such frames within [Config.confirmWindowMs] of each other
+     * (one stray box must not open the gate), a closed or closing gate is opened, at most every
+     * [Config.reopenMinMs], and not right after any other opening.
+     */
+    fun onUnreadPlate(nowMs: Long) {
+        if (!everyCarAllowed) return
+        unreadFrames = if (nowMs - lastUnreadAtMs <= config.confirmWindowMs) unreadFrames + 1 else 1
+        lastUnreadAtMs = nowMs
+        if (unreadFrames < config.unreadConfirmFrames) return
+        val status = status()
+        if (status != GateStatus.CLOSED && status != GateStatus.CLOSING) return
+        if (nowMs - lastOpenAtMs < config.reopenMinMs) return
+        log(EventKind.ACCESS_GRANTED, "Allowed a car with an unread plate ($EVERY_CAR_NOTE)")
+        open(nowMs, "car, plate not read")
+    }
+
+    private var unreadFrames = 0
+    private var lastUnreadAtMs = Long.MIN_VALUE / 2
+    private var lastOpenAtMs = Long.MIN_VALUE / 2
 
     private fun letIn(key: String, plate: String, nowMs: Long) {
         letInAtMs[key] = plate to nowMs
@@ -382,12 +417,16 @@ class GateController(
         log(EventKind.ALERT, message)
     }
 
+    fun logInfo(text: String) = log(EventKind.INFO, text)
+
     private fun log(kind: EventKind, text: String) {
         events.addFirst(GateEvent(wallClock(), kind, text))
         while (events.size > config.maxEvents) events.removeLast()
     }
 
     companion object {
+        const val EVERY_CAR_NOTE = "every car allowed"
+
         /** Same plate except for one changed, added or removed character (a typical OCR slip). */
         fun withinOneEdit(a: String, b: String): Boolean {
             if (a == b) return true

@@ -22,10 +22,10 @@ MainActivity
         └── LiveDetectionUi             (camera + detection + overlay)
               ├── CameraPreviewWithAnalysis   (CameraX binding)
               ├── RecentPlatesBox       (top right: last 3 plates and what was done)
-              └── GatePanel             (bottom: gate state, Open, siren, call, alerts, log, ⋮ menu)
+              └── GatePanel             (bottom: gate state, Open, siren, alerts, log, ⋮ menu)
                     ├── AccessListScreen      (plates allowed, permanent or until a date)
-                    ├── GateControllerDialog  (pick/pair the ESP32, shared secret, close delay)
-                    └── CallNumberDialog
+                    ├── "Every car allowed"   (menu switch)
+                    └── GateControllerDialog  (pick/pair the ESP32, shared secret, close delay)
 ```
 
 `LivePlateDetectionScreen` owns the routing state (`showSettings`, `stopDetectionRequested`). The app
@@ -245,7 +245,7 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 
 ```
 camera frame → resolved plates → GateViewModel.onPlatesRecognized
-                                      │  (also HOLD 10 while a plate is in view during a countdown)
+                                      │  (also HOLD <close delay> while a plate is in view during a countdown)
                                       ▼
                                GateController  (pure Kotlin, explicit clock, unit-tested)
                                  access list → open / reject / "came in behind" / "let in by remote"
@@ -270,7 +270,8 @@ camera frame → resolved plates → GateViewModel.onPlatesRecognized
 - **`BleGateDevice`** turns `state` notifications (two reed switches) into status and motion
   (leaving the closed end = opening, leaving the open end = closing, between the ends longer than
   a travel = stopped), signs commands (`CommandSigner`: HMAC-SHA256 with the boot/connection nonce
-  from `info`, increasing counter), refreshes the siren every 30 s while on, sends
+  from `info`; the counter follows the clock in tenths of a second since 2026-01-01, so an app
+  restart never reuses a number while the controller keeps its session), refreshes the siren every 30 s while on, sends
   `CONFIG AUTOCLOSE n` when the controller reports a different delay, and collects `ERR …`
   refusals for the event log. Offline = no `state` for 15 s.
 - **`BleGateClient`** does the Android side: connect by saved address, MTU 185, bond (system PIN
@@ -281,7 +282,10 @@ camera frame → resolved plates → GateViewModel.onPlatesRecognized
 - **Auto-close** is always on (no "closes by itself" mode): the controller closes the gate N s
   (default 20, 5–300) after it's fully open, but **only openings by the app** (an OPEN command);
   remote/control-panel openings are left alone. The countdown runs on the ESP32.
-- **Settings** (`gate_prefs`): `access_list` (JSON), `call_number`, `gate_address`, `gate_secret`
+- **"Every car allowed"** (`GateController.everyCarAllowed`): any read plate is treated as on the
+  list, and `onUnreadPlate` opens a closed/closing gate after 2 frames with an unread plate (at
+  most every 5 s). All boxes are green; the panel shows "Every car allowed".
+- **Settings** (`gate_prefs`): `access_list` (JSON), `every_car_allowed`, `gate_address`, `gate_secret`
   (empty = the built-in development secret `BleGateProtocol.DEV_SECRET_HEX`, same as the
   firmware's `secrets_dev.h`), `gate_auto_close_s`.
 - **Box colours:** yellow = plate not read, green = on the access list, red = not allowed.

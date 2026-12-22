@@ -1,8 +1,5 @@
 package com.github.yuriysemen.resipark.gate
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -27,11 +24,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +86,7 @@ internal fun statusDetail(
 
 /**
  * Gate control panel drawn over the bottom of the camera screen: gate picture and state (or the
- * gate controller link status), Open, alarm, call, alerts, the access result for the last unknown
+ * gate controller link status), Open, alarm, alerts, the access result for the last unknown
  * plate, the event log, the access list and the gate controller settings.
  */
 @Composable
@@ -99,12 +95,10 @@ fun GatePanel(
     vm: GateViewModel,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val gate = state.gate
     var showLog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showAccessList by remember { mutableStateOf(false) }
-    var showCallNumber by remember { mutableStateOf(false) }
     var showGateController by remember { mutableStateOf(false) }
     // Plate from the "not allowed" banner being added to the access list.
     var addingDenied by remember { mutableStateOf<String?>(null) }
@@ -112,16 +106,6 @@ fun GatePanel(
     val sirenFlash = rememberInfiniteTransition(label = "siren")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "flash")
     val borderColor = if (gate.sirenOn) RED.copy(alpha = 0.3f + 0.7f * sirenFlash.value) else Color.Transparent
-
-    fun call() {
-        vm.logCall()
-        val uri = Uri.parse("tel:" + state.callNumber.filter { it.isDigit() || it == '+' })
-        try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            // No dialer on this device (tablet): the call stays only in the log.
-        }
-    }
 
     Column(
         modifier = modifier
@@ -143,6 +127,14 @@ fun GatePanel(
                 )
                 val detail = statusDetail(gate, state.autoCloseInMs, state.link.linkState)
                 if (detail.isNotEmpty()) Text(detail, color = DIM, style = MaterialTheme.typography.bodySmall)
+                if (state.everyCarAllowed) {
+                    Text(
+                        "Every car allowed",
+                        color = AMBER,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
             IconButton(onClick = { showLog = !showLog }) {
                 Icon(Icons.Default.History, contentDescription = "Event log", tint = Color.White)
@@ -157,8 +149,11 @@ fun GatePanel(
                         onClick = { showMenu = false; showAccessList = true }
                     )
                     DropdownMenuItem(
-                        text = { Text("Call number…") },
-                        onClick = { showMenu = false; showCallNumber = true }
+                        text = { Text("Every car allowed") },
+                        trailingIcon = {
+                            Checkbox(checked = state.everyCarAllowed, onCheckedChange = null)
+                        },
+                        onClick = { showMenu = false; vm.setEveryCarAllowed(!state.everyCarAllowed) }
                     )
                     DropdownMenuItem(
                         text = { Text("Gate controller…") },
@@ -205,9 +200,6 @@ fun GatePanel(
                     tint = if (gate.sirenOn) RED else Color.White
                 )
             }
-            IconButton(onClick = ::call) {
-                Icon(Icons.Default.Call, contentDescription = "Call", tint = GREEN)
-            }
         }
 
         if (showLog) EventLog(gate.events)
@@ -218,9 +210,6 @@ fun GatePanel(
     }
     if (showGateController) {
         GateControllerDialog(state = state, vm = vm, onDismiss = { showGateController = false })
-    }
-    if (showCallNumber) {
-        CallNumberDialog(state.callNumber, onSave = vm::setCallNumber, onDismiss = { showCallNumber = false })
     }
     addingDenied?.let { plate ->
         AccessEntryEditor(

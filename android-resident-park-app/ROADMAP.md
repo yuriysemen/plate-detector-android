@@ -17,9 +17,13 @@
 ### Gate control (ResiPark; requirements: REQ-047)
 - [x] **Access list** — add/edit/remove plates, optional end date (temporary workers, renters), "Remove expired"; plate box colours yellow (not read) / green (allowed) / red (not allowed)
 - [x] **Recent plates card** — top right, last 3 plates with the decision; the same plate isn't repeated within 2 minutes
-- [x] **Gate logic** — open on an allowed plate; misread suppression (one-character variants of a car just let in); 2 equal reads before a rejection; "came in behind" and "let in by remote / control panel" recorded; held-open, controller-offline, did-not-close and not-opened alerts; siren; call via the dialer
+- [x] **Gate logic** — open on an allowed plate; misread suppression (one-character variants of a car just let in); 2 equal reads before a rejection; "came in behind" and "let in by remote / control panel" recorded; held-open, controller-offline, did-not-close and not-opened alerts; siren
 - [x] **ESP32 gate controller over Bluetooth LE** — `gate/ble/`: pairing with PIN, HMAC-signed commands, state from two reed switches, reconnect (also right after Bluetooth off/on, measured 3–4 s); Gate controller dialog with scan + RSSI, shared secret (built-in development secret by default), close delay. Verified on the SM-A266B with an ESP32 DevKit V1 (2026-12-22)
 - [x] **Auto-close** — always on: the controller closes the gate N s after fully open, only for openings by the app; HOLD while a plate is still in view
+- [x] **"Every car allowed"** — gate menu switch (e.g. an exit camera): every plate opens the gate, and an unread plate too after 2 frames; "Every car allowed" shown on the panel, persisted
+- [x] **Call button removed** (2026-12-22) — the dialer button and "Call number…" are gone until there's a real need; see Backlog
+- [x] **Commands work right after a reinstall** — the signing counter follows the clock, so a restarted app never repeats a number the controller already saw (Android can keep the link, and so the controller's session, across an app restart)
+- [x] **Car in view keeps the gate open for the close delay** — the HOLD uses the user's setting, not a fixed 10 s
 - [x] **Dummy gate removed** — the app drives only the real controller (`SimulatedGate` remains for tests)
 
 ### Camera
@@ -136,7 +140,7 @@
 ### Gate control (requirements: REQ-047)
 - [ ] **Bench test with relays and reed switches** wired to the board, then **installation** at the gate (REQ-047 §9, esp32-gate-driver/README.md)
 - [ ] **Real secret for the installed gate** — flash with a generated `secrets.h` and enter it in the app (the built-in development secret is public in the repo)
-- [ ] **Alert SMS** and a direct speakerphone call to support (needs `SEND_SMS` / `CALL_PHONE`)
+- [ ] **Call to support / guard** (removed for now) and **alert SMS** (needs `CALL_PHONE` / `SEND_SMS`)
 - [ ] **Keep the gate link alive in the background** (foreground service) — today the link exists only while the app is open
 - [ ] **REQ-047 open questions** — gate operator model and terminals, reed NO/NC and gap, siren 12 V or 24 V, relay 3.3 V triggering, Bluetooth range at the install spots
 

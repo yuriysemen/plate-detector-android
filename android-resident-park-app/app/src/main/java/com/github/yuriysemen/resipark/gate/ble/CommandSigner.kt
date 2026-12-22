@@ -7,9 +7,15 @@ import javax.crypto.spec.SecretKeySpec
  * Signs commands for the gate controller (esp32-gate-driver/DESIGN.md §5.2):
  * `"<counter> <command> <mac16>"`, where mac16 is the first 16 hex chars of
  * HMAC-SHA256(secret, "<nonce> <counter> <command>"). The controller makes a new nonce at every
- * boot and accepts each counter value once, in increasing order.
+ * boot (and connection) and accepts each counter value once, in increasing order.
+ *
+ * The counter follows the clock (tenths of a second since 2026-01-01, +1 when commands come
+ * faster), not 1, 2, 3…: Android can keep the Bluetooth link to a paired controller up while the
+ * app restarts (reinstall, process death), so the controller keeps its session and would refuse
+ * a restarted app counting from 1 again as replays ("ERR replay"). Fits the controller's 32-bit
+ * counter until ~2039.
  */
-class CommandSigner(secret: ByteArray) {
+class CommandSigner(secret: ByteArray, private val clockMs: () -> Long = System::currentTimeMillis) {
     private val key = SecretKeySpec(secret, "HmacSHA256")
     private var nonce: String? = null
     private var counter = 0L
@@ -25,7 +31,7 @@ class CommandSigner(secret: ByteArray) {
     /** Null until [reset] has been called with the controller's nonce. */
     fun sign(command: String): String? {
         val n = nonce ?: return null
-        counter++
+        counter = maxOf(counter + 1, (clockMs() - EPOCH_MS) / 100)
         return "$counter $command ${mac16(n, counter, command)}"
     }
 
@@ -37,6 +43,9 @@ class CommandSigner(secret: ByteArray) {
     }
 
     companion object {
+        /** 2026-01-01T00:00:00Z. */
+        private const val EPOCH_MS = 1_767_225_600_000L
+
         /** 64 hex chars → 32 bytes; null if the text isn't a valid secret. */
         fun parseSecret(hex: String): ByteArray? {
             val clean = hex.trim().lowercase()

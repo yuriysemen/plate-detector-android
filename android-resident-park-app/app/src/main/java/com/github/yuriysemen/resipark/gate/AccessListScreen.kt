@@ -298,24 +298,3 @@ fun AccessEntryEditor(
         }
     }
 }
-
-@Composable
-internal fun CallNumberDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var number by remember { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Call button") },
-        text = {
-            OutlinedTextField(
-                value = number,
-                onValueChange = { number = it },
-                label = { Text("Phone number (guard, manager…)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone),
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = { TextButton(onClick = { onSave(number); onDismiss() }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}

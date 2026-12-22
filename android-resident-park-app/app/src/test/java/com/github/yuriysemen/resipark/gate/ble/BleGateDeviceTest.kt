@@ -40,10 +40,26 @@ class BleGateDeviceTest {
     @Test
     fun signerMatchesFirmwareReferenceVector() {
         // Same vector as esp32-gate-driver/test/test_core (computed with Python's hmac).
-        val signer = CommandSigner(secret)
+        val signer = CommandSigner(secret) { 1_767_225_600_000L }  // clock at the counter's epoch
         signer.reset("0102030405060708")
         assertEquals("1 OPEN 51f86f4d23173b48", signer.sign("OPEN"))
         assertTrue(signer.sign("OPEN")!!.startsWith("2 OPEN "))
+    }
+
+    @Test
+    fun restartedSignerContinuesAboveTheOldCounter() {
+        // The controller keeps its session (same nonce) while the app restarts.
+        var now = 1_767_225_600_000L + 60_000  // one minute after the epoch → 600
+        val before = CommandSigner(secret) { now }
+        before.reset("0102030405060708")
+        val c1 = before.sign("OPEN")!!.substringBefore(' ').toLong()
+        val c2 = before.sign("OPEN")!!.substringBefore(' ').toLong()  // same tenth → +1
+        assertEquals(600L, c1)
+        assertEquals(601L, c2)
+        now += 5_000  // the app is reinstalled 5 s later
+        val after = CommandSigner(secret) { now }
+        after.reset("0102030405060708")
+        assertTrue(after.sign("OPEN")!!.substringBefore(' ').toLong() > c2)
     }
 
     @Test
@@ -71,7 +87,9 @@ class BleGateDeviceTest {
         assertTrue(r.written.isEmpty())
         r.connect()
         r.device.send(GateCommand.OPEN)
-        assertEquals(listOf("1 OPEN 51f86f4d23173b48"), r.written)
+        // Counter from the clock (see CommandSigner); the format is "<counter> OPEN <mac16>".
+        assertEquals(1, r.written.size)
+        assertTrue(Regex("""\d+ OPEN [0-9a-f]{16}""").matches(r.written.single()))
     }
 
     @Test

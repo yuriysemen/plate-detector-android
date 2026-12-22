@@ -668,7 +668,10 @@ private fun LiveDetectionUi(
                                         lastPlateMeterAt = now
                                     }
                                 }
-                                gateVm.onPlatesRecognized(dets.mapNotNull { it.ocrText })
+                                gateVm.onPlatesRecognized(
+                                    dets.mapNotNull { it.ocrText },
+                                    unread = dets.count { it.ocrText == null }
+                                )
                                 lastDetections = dets
                                 lastFrameW = w
                                 lastFrameH = h
@@ -737,8 +740,9 @@ private fun LiveDetectionUi(
 
                         val nowWall = System.currentTimeMillis()
                         val accessList = gateState.accessList
+                        val everyCar = gateState.everyCarAllowed
                         for (det in lastDetections) {
-                            val boxColor = plateBoxColor(det) { accessList.allows(it, nowWall) }
+                            val boxColor = plateBoxColor(det) { everyCar || accessList.allows(it, nowWall) }
                             val left = offX + det.leftPx * scale
                             val top = offY + det.topPx * scale
                             val right = offX + det.rightPx * scale

@@ -212,8 +212,10 @@ mac16 = first 16 hex chars of HMAC-SHA256(secret, nonce || " " || counter || " "
 - **Nonce:** 8 random bytes from `esp_random()` at every boot, readable in `info`. A command
   recorded before a reboot can't be replayed after it.
 - **Counter:** must be greater than the last accepted one. The counter state lives only in RAM and
-  is reset with the nonce at boot, so there is no flash wear. The app starts a new counter when it
-  reads a new nonce.
+  is reset with the nonce at boot and on every new connection, so there is no flash wear. The app
+  takes its counter from the clock (tenths of a second since 2026-01-01, +1 if faster): Android
+  can keep the link up while the app restarts, so the controller keeps its session, and a
+  restarted app counting from 1 would be refused as replays.
 - `CONFIG …` commands are signed like every other command.
 
 ### 5.3 Results
@@ -351,7 +353,7 @@ GateController ──uses──► GateDevice (interface, exists)
     entry by typing or scanning a QR;
   - Gate closing: "by itself" / "App closes after N s".
 - **Countdown and hold:** the panel shows "Closes in N s" from `autoclose_in`. While a plate is in
-  view during a countdown, the app sends `HOLD 10`, at most every 3 s.
+  view during a countdown, the app sends `HOLD <close delay>` (e.g. `HOLD 20`), at most every 3 s.
 - The app's own logic (`GateController`, access list, plate decisions) is unchanged. It sees a
   `GateDevice` either way.
 

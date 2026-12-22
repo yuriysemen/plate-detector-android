@@ -225,7 +225,8 @@ Anyone near the gate can run a BLE scanner app, so commands must be protected:
    HMAC-SHA256(shared secret, nonce + counter + command), truncated to 16 hex characters. The shared
    secret is set in `secrets.h` and entered once in the app. The ESP32 rejects a wrong HMAC, or a
    counter not greater than the last accepted one (replay protection). The `info` nonce changes on
-   every boot.
+   every boot and every new connection. The app's counter follows the clock, so a restarted app
+   never reuses a number.
 3. **Clearing bonds:** holding the BOOT button for 10 s, or the serial command `UNPAIR`, deletes all
    bonds, for when a phone is replaced.
 
@@ -253,7 +254,7 @@ Anyone near the gate can run a BLE scanner app, so commands must be protected:
 - **Countdown on the panel:** "Closes in 14 s" from `autoclose_in`, the same place the dummy gate
   shows it today.
 - **Hold while a car is in view:** while the camera sees a plate during a countdown, the app sends
-  `HOLD 10` at most every 3 s, so the gate doesn't close while a car is still in front of it.
+  `HOLD <close delay>` at most every 3 s (the countdown restarts from the setting, never longer), so the gate doesn't close while a car is still in front of it.
 - **Close failed:** `close_failed` → an alert "Gate did not close", siren according to the alert
   settings.
 

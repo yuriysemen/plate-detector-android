@@ -288,4 +288,39 @@ class GateControllerTest {
         c.tick(60_000)
         assertTrue(AlertType.HELD_OPEN in c.snapshot().alerts.map { it.type })
     }
+
+    @Test
+    fun everyCarAllowedOpensForUnknownPlates() {
+        controller.everyCarAllowed = true
+        controller.onPlateRecognized("BC 9999 AA", now)  // one read is enough, like a listed plate
+        assertEquals(GateStatus.OPENING, controller.status())
+        val recent = controller.snapshot().recentPlates.first()
+        assertEquals(PlateDecision.AUTO_ACCEPTED, recent.decision)
+        assertEquals(GateController.EVERY_CAR_NOTE, recent.detail)
+        assertNull(controller.snapshot().lastDeniedPlate)
+    }
+
+    @Test
+    fun everyCarAllowedOpensForUnreadPlateAfterTwoFrames() {
+        controller.onUnreadPlate(now)
+        controller.onUnreadPlate(now + 300)
+        assertEquals(GateStatus.CLOSED, controller.status())  // mode off: nothing happens
+
+        controller.everyCarAllowed = true
+        run(2_000)
+        controller.onUnreadPlate(now)  // one stray box: not yet
+        assertEquals(GateStatus.CLOSED, controller.status())
+        controller.onUnreadPlate(now + 300)
+        assertEquals(GateStatus.OPENING, controller.status())
+    }
+
+    @Test
+    fun turningEveryCarOffGoesBackToTheList() {
+        controller.everyCarAllowed = true
+        controller.everyCarAllowed = false
+        seenTwice("BC 9999 AA")
+        assertEquals(GateStatus.CLOSED, controller.status())
+        assertEquals("BC 9999 AA", controller.snapshot().lastDeniedPlate)
+    }
+
 }
