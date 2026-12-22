@@ -74,6 +74,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.yuriysemen.resipark.gate.GatePanel
+import com.github.yuriysemen.resipark.gate.RecentPlatesBox
+import com.github.yuriysemen.resipark.gate.allows
+import com.github.yuriysemen.resipark.gate.GateViewModel
 
 // ------------------------
 // Model listing & prefs
@@ -275,18 +280,27 @@ private val cocoClassNames = listOf(
 private fun classNameFor(classId: Int): String =
     cocoClassNames.getOrNull(classId) ?: "class $classId"
 
-/** Box colour when the plate's number was read and matches a known plate format (REQ-045). */
-internal val PLATE_MATCHED_COLOR = Color(0xFF00E676)
+/** Box colour: the plate number was read and that car may open the gate. */
+internal val PLATE_ALLOWED_COLOR = Color(0xFF00E676)
 
-/** Box colour when the number wasn't read or doesn't match any known plate format. */
-internal val PLATE_UNMATCHED_COLOR = Color(0xFFFF1744)
+/** Box colour: the plate number was read, but it's not on the access list (or its access expired). */
+internal val PLATE_DENIED_COLOR = Color(0xFFFF1744)
+
+/** Box colour: a plate was found but its number wasn't read (or doesn't match a known format). */
+internal val PLATE_UNREAD_COLOR = Color(0xFFFFEA00)
 
 /**
- * Green if this detection's OCR text resolved against a plate pattern, red otherwise. `ocrText` is
- * set only for a resolved number (unresolved OCR text never reaches the detection).
+ * Yellow while the number isn't read, then green if [isAllowed] says that plate opens the gate,
+ * red if it doesn't. `ocrText` is set only for a number resolved against a plate format (REQ-045).
  */
-internal fun plateBoxColor(det: Detection): Color =
-    if (!det.ocrText.isNullOrEmpty()) PLATE_MATCHED_COLOR else PLATE_UNMATCHED_COLOR
+internal fun plateBoxColor(det: Detection, isAllowed: (String) -> Boolean): Color {
+    val plate = det.ocrText
+    return when {
+        plate.isNullOrEmpty() -> PLATE_UNREAD_COLOR
+        isAllowed(plate) -> PLATE_ALLOWED_COLOR
+        else -> PLATE_DENIED_COLOR
+    }
+}
 
 // ------------------------
 // Public entry composable
@@ -300,6 +314,9 @@ fun LivePlateDetectionScreen() {
     var reloadKey by rememberSaveable { mutableIntStateOf(0) }
 
     val models = remember(reloadKey) { availableModels(context) }
+
+    // Demo gate (no hardware): activity-scoped, so it keeps running across Settings and rotation.
+    val gateVm: GateViewModel = viewModel()
 
     var showClassNames by rememberSaveable {
         mutableStateOf(ModelPrefs.getShowLabels(context))
@@ -377,6 +394,7 @@ fun LivePlateDetectionScreen() {
             exposureIndex = exposureIndex,
             torchEnabled = torchEnabled,
             plateAutoExposure = plateAutoExposure,
+            gateVm = gateVm,
             onRequestOpenSettings = { stopDetectionRequested = true },
             onDetectionStopped = {
                 showSettings = true
@@ -433,9 +451,11 @@ private fun LiveDetectionUi(
     exposureIndex: Int,
     torchEnabled: Boolean,
     plateAutoExposure: Boolean,
+    gateVm: GateViewModel,
     onRequestOpenSettings: () -> Unit,
     onDetectionStopped: () -> Unit
 ) {
+    val gateState by gateVm.state.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -648,6 +668,7 @@ private fun LiveDetectionUi(
                                         lastPlateMeterAt = now
                                     }
                                 }
+                                gateVm.onPlatesRecognized(dets.mapNotNull { it.ocrText })
                                 lastDetections = dets
                                 lastFrameW = w
                                 lastFrameH = h
@@ -714,8 +735,10 @@ private fun LiveDetectionUi(
                         val labelPadding = 4.dp.toPx()
                         val labelTextSize = 14.dp.toPx()
 
+                        val nowWall = System.currentTimeMillis()
+                        val accessList = gateState.accessList
                         for (det in lastDetections) {
-                            val boxColor = plateBoxColor(det)
+                            val boxColor = plateBoxColor(det) { accessList.allows(it, nowWall) }
                             val left = offX + det.leftPx * scale
                             val top = offY + det.topPx * scale
                             val right = offX + det.rightPx * scale
@@ -850,6 +873,25 @@ private fun LiveDetectionUi(
                     }
                 }
             }
+
+            // Latest recognised plates and what was done with them, under the top bar on the right.
+            RecentPlatesBox(
+                recent = gateState.gate.recentPlates,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End).asPaddingValues())
+                    .padding(top = TOP_BAR_HEIGHT, end = 8.dp)
+            )
+
+            // Demo gate control panel over the bottom of the picture.
+            GatePanel(
+                state = gateState,
+                vm = gateVm,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal).asPaddingValues())
+                    .padding(8.dp)
+            )
         }
     }
 }

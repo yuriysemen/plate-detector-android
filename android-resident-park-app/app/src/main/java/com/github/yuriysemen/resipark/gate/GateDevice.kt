@@ -1,0 +1,54 @@
+package com.github.yuriysemen.resipark.gate
+
+/**
+ * The one input of the gate operator that the app "presses" through a relay. There's no STOP: the
+ * operator stops its own motor. Closing is either the operator's own auto-close, or, in the
+ * "App closes the gate" mode, done by the gate controller itself ([GateDevice.setAppAutoClose]),
+ * so the app never sends a close.
+ */
+enum class GateCommand { OPEN }
+
+/** What the motor is doing right now. */
+enum class GateMotion { IDLE, OPENING, CLOSING }
+
+/**
+ * The physical side of a gate: what the ESP32 would see and drive. The controller only talks to a
+ * gate through this; the real one is [com.github.yuriysemen.resipark.gate.ble.BleGateDevice], the
+ * ESP32 gate controller over Bluetooth LE.
+ */
+interface GateDevice {
+    /** 0 = fully closed, 1 = fully open. Estimated (the gate only reports its end switches); for the panel picture. */
+    val position: Float
+    val motion: GateMotion
+
+    /** Reed sensor at the closed end. */
+    val closedSwitch: Boolean
+
+    /** Reed sensor at the open end. */
+    val openSwitch: Boolean
+
+    fun send(command: GateCommand)
+
+    /** Advances the device to [nowMs] (monotonic clock). */
+    fun tick(nowMs: Long)
+
+    /** False while the link to the gate controller is down. */
+    val online: Boolean get() = true
+
+    /** Time until the gate closes, when the device knows it; null otherwise. */
+    val autoCloseInMs: Long? get() = null
+
+    /** "App closes the gate" mode: the last close didn't reach the closed end. */
+    val closeFailed: Boolean get() = false
+
+    fun setSiren(on: Boolean) {}
+
+    /** Refusals from the controller since the last call (e.g. "ERR busy"), oldest first. */
+    fun takeRefusals(): List<String> = emptyList()
+
+    /** Asks for at least [seconds] more before an app-controlled close (a car is still in view). */
+    fun hold(seconds: Int) {}
+
+    /** "Gate closing" setting: 0 = the gate closes by itself, else the app closes it after [seconds]. */
+    fun setAppAutoClose(seconds: Int) {}
+}

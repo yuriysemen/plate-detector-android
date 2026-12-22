@@ -52,3 +52,4 @@ mirrors the `status:` field in the doc's own frontmatter — `draft` (proposed, 
 | [044](REQ-044-done-end-user-app-plate-auto-exposure.md) | done | End-User App — Plate-Aware Auto Exposure |
 | [045](REQ-045-done-plate-number-pattern-resolution.md) | done | End-User App — Plate Number Pattern Resolution (UA + EU, Formats in Use Since 2010) |
 | [046](REQ-046-done-collection-app-end-user-look.md) | done | Collection App — End-User App Look (Full-Screen Camera, Minimal Overlay), Fixed HD Frames, Plate Patterns, Duplicate Boxes |
+| [047](REQ-047-draft-esp32-gate-driver.md) | draft | ESP32 Gate Driver — Bluetooth LE Gate Controller for ResiPark (Firmware + App Link) |

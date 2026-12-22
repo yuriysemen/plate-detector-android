@@ -14,6 +14,14 @@
 
 ## Done
 
+### Gate control (ResiPark; requirements: REQ-047)
+- [x] **Access list** — add/edit/remove plates, optional end date (temporary workers, renters), "Remove expired"; plate box colours yellow (not read) / green (allowed) / red (not allowed)
+- [x] **Recent plates card** — top right, last 3 plates with the decision; the same plate isn't repeated within 2 minutes
+- [x] **Gate logic** — open on an allowed plate; misread suppression (one-character variants of a car just let in); 2 equal reads before a rejection; "came in behind" and "let in by remote / control panel" recorded; held-open, controller-offline, did-not-close and not-opened alerts; siren; call via the dialer
+- [x] **ESP32 gate controller over Bluetooth LE** — `gate/ble/`: pairing with PIN, HMAC-signed commands, state from two reed switches, reconnect (also right after Bluetooth off/on, measured 3–4 s); Gate controller dialog with scan + RSSI, shared secret (built-in development secret by default), close delay. Verified on the SM-A266B with an ESP32 DevKit V1 (2026-12-22)
+- [x] **Auto-close** — always on: the controller closes the gate N s after fully open, only for openings by the app; HOLD while a plate is still in view
+- [x] **Dummy gate removed** — the app drives only the real controller (`SimulatedGate` remains for tests)
+
 ### Camera
 - [x] Live camera preview (CameraX, back camera)
 - [x] Processing guard: pauses when app goes to background
@@ -125,8 +133,15 @@
 ### Auto-parking settings (requirements: REQ-017)
 - [ ] **Auto-parking settings auto-configuration** — detect device capability on first enable; apply High-quality / Balanced / Efficient preset based on camera resolution and CPU cores; one-time informational banner; "Reset to recommended defaults" button in Settings (REQ-017)
 
+### Gate control (requirements: REQ-047)
+- [ ] **Bench test with relays and reed switches** wired to the board, then **installation** at the gate (REQ-047 §9, esp32-gate-driver/README.md)
+- [ ] **Real secret for the installed gate** — flash with a generated `secrets.h` and enter it in the app (the built-in development secret is public in the repo)
+- [ ] **Alert SMS** and a direct speakerphone call to support (needs `SEND_SMS` / `CALL_PHONE`)
+- [ ] **Keep the gate link alive in the background** (foreground service) — today the link exists only while the app is open
+- [ ] **REQ-047 open questions** — gate operator model and terminals, reed NO/NC and gap, siren 12 V or 24 V, relay 3.3 V triggering, Bluetooth range at the install spots
+
 ### Parking access control (requirements: REQ-009 – REQ-010)
 - [ ] **Vehicle type classifier** — MobileNetV2 TFLite model; classifies full frame as civilian / police / ambulance / fire_truck / military; runs in parallel with plate detector
 - [ ] **Access decision UI** — AUTO-ALLOW (green) / CHECK PLATE (blue) / HOLD (orange) banner; majority-vote stability filter; configurable uncertain-type behavior and military auto-allow toggle in Settings
 - [ ] **Access decision log** — local CSV, 90-day retention, exportable via share sheet; excluded from Auto Backup
-- [ ] **Civilian plate database** — lookup collected plate against an allowed list (local SQLite or remote API); design TBD
+- [ ] **Civilian plate database** — lookup collected plate against an allowed list (local SQLite or remote API); design TBD. (ResiPark's local access list covers the residents' case; see "Gate control".)

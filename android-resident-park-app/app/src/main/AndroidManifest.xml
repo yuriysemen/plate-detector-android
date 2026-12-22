@@ -4,6 +4,28 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Bluetooth LE link to the ESP32 gate controller (REQ-047 §8). Android 12+: scan (never used
+         for location) and connect. Before Android 12: the legacy Bluetooth permissions, plus
+         location, which BLE scanning required then. -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+    <!-- Optional: without Bluetooth LE the app still runs the dummy gate. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+
     <!-- The app needs no network. ML Kit's datatransport dependency merges INTERNET in to send
          Google diagnostic telemetry; removing it keeps everything on the device. OCR still works
          because the text-recognition model is bundled. ACCESS_NETWORK_STATE is left in place:

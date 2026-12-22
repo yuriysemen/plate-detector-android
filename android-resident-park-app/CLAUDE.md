@@ -7,7 +7,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-**Published, detection-only Android app** — real-time on-device license plate detection and OCR.
+**ResiPark** (`com.github.yuriysemen.resipark`): a copy of the end-user app turned into a
+residents-only building parking gate. The camera reads plates; plates on the **access list**
+(permanent, or until a date) open the gate; the gate is driven by an **ESP32 gate controller over
+Bluetooth LE** ([REQ-047](../requirements/REQ-047-draft-esp32-gate-driver.md), firmware in
+[`../esp32-gate-driver/`](../esp32-gate-driver/README.md)). All gate code is in the `gate/` package;
+see ARCHITECTURE.md → "Gate control". There is no dummy/demo gate any more (removed 2026-12-22);
+`SimulatedGate` exists only as a unit-test double.
+
+Inherited from the end-user app (and still true): **detection-only Android app** — real-time on-device license plate detection and OCR.
 Uses a YOLO TFLite model for bounding-box detection and ML Kit for text recognition. It stores
 nothing, uploads nothing, requires no account, and has no `INTERNET` permission, so nothing can make network calls at runtime (see
 [REQ-031](../requirements/REQ-031-done-split-detection-and-training-apps.md)). The
@@ -15,8 +23,8 @@ account/capture/upload pipeline this app used to have now lives entirely in
 [`../android-training-data-collection-app/`](../android-training-data-collection-app/CLAUDE.md), an internal, unpublished counterpart —
 its history is what most of this app's `ROADMAP.md` used to describe.
 
-The working directory for the Android project is `android-end-user-app/` (this folder); Gradle commands must
-be run from here.
+The working directory for the Android project is `android-resident-park-app/` (this folder); Gradle
+commands must be run from here.
 
 See `../requirements/REQ-039-done-end-user-app-scope-and-deployment.md` for this app's
 purpose/scope/deployment-status summary (one of three separate apps in this repo — this is the one

@@ -10,7 +10,7 @@
 
 ## Overview
 
-Single-Activity, fully Jetpack Compose app. No navigation library — navigation is manual state in `LivePlateDetectionScreen`. No ViewModel — all state lives in composable `remember`/`rememberSaveable` blocks.
+Single-Activity, fully Jetpack Compose app. No navigation library — navigation is manual state in `LivePlateDetectionScreen`. Camera/detection state lives in composable `remember`/`rememberSaveable` blocks; the gate has one `GateViewModel` (see "Gate control").
 
 ## Screen flow
 
@@ -20,7 +20,12 @@ MainActivity
         ├── NoModelsScreen              (no .tflite bundled; Retry only — no accounts to sign into)
         ├── SettingsScreen              (confidence/scan-interval + Camera section; no model picker, no resolution picker)
         └── LiveDetectionUi             (camera + detection + overlay)
-              └── CameraPreviewWithAnalysis   (CameraX binding)
+              ├── CameraPreviewWithAnalysis   (CameraX binding)
+              ├── RecentPlatesBox       (top right: last 3 plates and what was done)
+              └── GatePanel             (bottom: gate state, Open, siren, call, alerts, log, ⋮ menu)
+                    ├── AccessListScreen      (plates allowed, permanent or until a date)
+                    ├── GateControllerDialog  (pick/pair the ESP32, shared secret, close delay)
+                    └── CallNumberDialog
 ```
 
 `LivePlateDetectionScreen` owns the routing state (`showSettings`, `stopDetectionRequested`). The app
@@ -236,6 +241,51 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
   `plate.formatted` into `Detection.ocrText`, so unresolved text never reaches the label. Debug
   builds log each resolution as `Plate: '…' <country> <patternId> repairs=… skipped=… region=…`.
 
+## Gate control
+
+```
+camera frame → resolved plates → GateViewModel.onPlatesRecognized
+                                      │  (also HOLD 10 while a plate is in view during a countdown)
+                                      ▼
+                               GateController  (pure Kotlin, explicit clock, unit-tested)
+                                 access list → open / reject / "came in behind" / "let in by remote"
+                                 alerts: held open, alarm, controller offline, did not close, not opened
+                                      │ GateDevice interface
+                                      ▼
+                               BleGateDevice  (pure Kotlin: reeds → status/motion, signed commands)
+                                      │ GateLink (one signed line per write)
+                                      ▼
+                               BleGateClient  (Android GATT: connect, bond, queue, reconnect)
+                                      │ Bluetooth LE
+                                      ▼
+                               ESP32 gate controller (../esp32-gate-driver)
+```
+
+- **`GateController`** owns decisions: an allowed plate opens; a refused one needs 2 equal reads
+  within 5 s; a one-character variant of a car let in within 2 min is treated as a misread; a car
+  seen while the gate is already open is recorded as "came in behind" (or "let in by remote" if
+  the gate was opened by its own controls). An opening the app didn't command is logged as
+  "Gate opened by remote or control panel". An Open while the controller is offline raises
+  "Not opened" (never silent). It watches `device.online` and `device.closeFailed` for alerts.
+- **`BleGateDevice`** turns `state` notifications (two reed switches) into status and motion
+  (leaving the closed end = opening, leaving the open end = closing, between the ends longer than
+  a travel = stopped), signs commands (`CommandSigner`: HMAC-SHA256 with the boot/connection nonce
+  from `info`, increasing counter), refreshes the siren every 30 s while on, sends
+  `CONFIG AUTOCLOSE n` when the controller reports a different delay, and collects `ERR …`
+  refusals for the event log. Offline = no `state` for 15 s.
+- **`BleGateClient`** does the Android side: connect by saved address, MTU 185, bond (system PIN
+  dialog), read `info`, notifications on `state`/`result`, a one-at-a-time GATT op queue with a
+  timeout, reconnect (1/2/5/10 s, alternating with a 30 s capped background connect once paired),
+  and immediate drop/reconnect on Bluetooth off/on. `BleGateScanner` finds controllers by service
+  UUID for the dialog (with RSSI).
+- **Auto-close** is always on (no "closes by itself" mode): the controller closes the gate N s
+  (default 20, 5–300) after it's fully open, but **only openings by the app** (an OPEN command);
+  remote/control-panel openings are left alone. The countdown runs on the ESP32.
+- **Settings** (`gate_prefs`): `access_list` (JSON), `call_number`, `gate_address`, `gate_secret`
+  (empty = the built-in development secret `BleGateProtocol.DEV_SECRET_HEX`, same as the
+  firmware's `secrets_dev.h`), `gate_auto_close_s`.
+- **Box colours:** yellow = plate not read, green = on the access list, red = not allowed.
+
 ## Key types
 
 | Type | File | Purpose |
@@ -248,9 +298,18 @@ Processing is suppressed when the app is not in the foreground (`ON_STOP` lifecy
 | `PlateNumber` | `plates/PlateNumberResolver.kt` | Resolved plate: `formatted` (`AA 2345 BC`), `normalized`, `country`, `patternId`, repairs, skipped characters, region check, confidence |
 | `PlatePattern` | `plates/PlatePattern.kt` | One plate format as a layout (`"LL DDDD LL"`: L = letter, D = digit, `[set]`, separators) + allowed letters, optional region whitelist, validity years, matching flags |
 | `CameraCapabilities` | `CameraCapabilities.kt` | Back camera EV range/step and flash presence — drives the Settings camera section (hidden if it has neither) |
+| `GateController` / `GateSnapshot` / `RecentPlate` | `gate/GateController.kt` | Gate decisions, alerts, event log, recent plates |
+| `GateDevice` | `gate/GateDevice.kt` | The physical gate as the controller sees it (reeds, motion, OPEN, siren, hold, close delay) |
+| `AccessEntry` / `AccessDates` | `gate/AccessEntry.kt` | Access list entry (plate, note, optional end date) and date helpers |
+| `BleGateDevice` / `BleGateClient` / `CommandSigner` / `GateStateMessage` | `gate/ble/` | Bluetooth gate controller link (see "Gate control") |
 | `ModelPrefs` | `LivePlateDetectionScreen.kt` | SharedPreferences wrapper; keys: per-model conf, show-labels, `scan_interval_ms` (default 1000), `plate_auto_exposure` (default true) |
 
 ## Permissions and network
+
+Bluetooth for the gate controller: `BLUETOOTH_SCAN` (`neverForLocation`) and `BLUETOOTH_CONNECT`
+on Android 12+, requested from the Gate controller dialog; `BLUETOOTH` / `BLUETOOTH_ADMIN` /
+`ACCESS_FINE_LOCATION` with `maxSdkVersion="30"` for older Android. `bluetooth_le` is
+`required="false"`.
 
 The manifest declares `CAMERA` and requires the back camera (`uses-feature android.hardware.camera`
 with `required="true"`). It removes the `INTERNET` permission that ML Kit's `datatransport`
