@@ -40,9 +40,9 @@ Decisions already made with the user (December 2026), which this REQ must keep:
 - Gate state comes from **two reed switches** ("fully closed", "fully open").
 - **Two boxes**: the phone sits where its camera sees the plates, and the ESP32 + relays sit next to
   the gate controller. They are linked only by Bluetooth LE; no USB or cable between them.
-- A **4-channel relay**: channel 1 = OPEN, channel 2 = siren, channel 3 = CLOSE (left unwired
-  if the gate closes by itself), channel 4 reserved (lighting) and disabled in
-  firmware until a later REQ.
+- **Three 1-channel relays** in the box (decided 2026-12-23, low cost): relay 1 = OPEN, relay 2 =
+  siren, relay 3 = CLOSE (left unwired if the gate closes by itself). Relay 4 (GPIO 33, lighting)
+  is not fitted; the firmware keeps that pin off until a later REQ.
 
 ---
 
@@ -51,11 +51,11 @@ Decisions already made with the user (December 2026), which this REQ must keep:
 | Part | Chosen | Notes |
 |---|---|---|
 | Controller | ESP32-WROOM-32 DevKit, 30-pin, CP2102, USB Type-C | Bluetooth 4.2 + BLE. On-board 3.3 V regulator (see §2). |
-| Relays | 4 × 1-channel 5 V relay modules with optocoupler and High/Low jumper (or one 4-channel board) | Contacts 10 A / 250 VAC, 30 VDC. Coil 5 V. |
+| Relays | 3 × 1-channel 5 V relay modules with optocoupler and High/Low jumper (4th bought as a spare) | Contacts 10 A / 250 VAC, 30 VDC. Coil 5 V. |
 | Power | XL4015 step-down, 24 V → **5.0 V** | Feeds the ESP32 (VIN) and the relay modules (VCC). |
 | Siren power (optional) | Second XL4015, 24 V → **12 V**, switched by relay channel 2 | Only for a 12 V siren. A 24 V siren is switched straight from 24 V. |
 | Sensors | 2 reed switches, the user's own | NO or NC: configurable (§5). |
-| Box | IP65 junction box or 3D-printed PETG/ASA, cable glands, 1–2 A fuse on the 24 V input | Next to the gate controller. |
+| Box | Plain plastic IP55/IP65 junction box, 4 cable glands, ESP32 screw-terminal board (no perfboard, no Wagos), 5 V/GND daisy-chained across the relays, one signal wire per relay, 2 A fuse + reverse-polarity diode on the 24 V input, 10 kΩ pull-up + 1 kΩ series resistor per reed input | Next to the gate controller. Build steps and parts list: `esp32-gate-driver/README.md` → Box build. |
 
 The phone box (camera, phone, its own 5 V charger) is separate and outside this REQ, apart from
 the app changes in §8.
@@ -86,8 +86,9 @@ Rules the build must follow:
    optocoupler input switches reliably from 3.3 V on most modules **in Low-trigger mode** (jumper
    on L/Low). If a module does not click from 3.3 V, the fallback is removing the `JD-VCC` jumper or
    using a 3.3 V-trigger module; this must be checked on the bench (§9) before installation.
-5. **Reed switches** connect between a GPIO and **GND**, using the ESP32's internal pull-up to
-   3.3 V. They need no power of their own and never see 5 V or 24 V.
+5. **Reed switches** connect between a GPIO and **GND**. In the box each input also has an external
+   10 kΩ pull-up to 3.3 V and a 1 kΩ series resistor for long outdoor cables; the internal pull-up
+   stays on too, and the firmware debounces for 50 ms. They need no power of their own and never see 5 V or 24 V.
 6. Set the XL4015 to **5.0 V with a multimeter, before connecting anything**: units ship at random
    output voltages.
 
