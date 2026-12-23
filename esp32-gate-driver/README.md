@@ -221,6 +221,15 @@ GPIO 25 ─► relay 3 IN   COM/NO → gate CLOSE terminals (leave unwired if th
 - The power-entry rules above still apply: 5 V only into VIN, nothing above 3.3 V on a GPIO, and
   gate terminals touch relay contacts only.
 
+### Cables that leave the box
+
+| Gland | Cable | Inside the box | Outside |
+|---|---|---|---|
+| Reeds | 4-core alarm cable, 4×0.22 | Terminal-board screws D18, D19 and GND, through a 1 kΩ inline in each signal wire | Reed switch at the closed end and at the open end; magnets on the gate leaf |
+| Gate | 4-core, 4×0.5–0.75 | OPEN relay COM/NO, CLOSE relay COM/NO | Gate controller OPEN/PP terminals (in parallel with its button) and CLOSE terminals |
+| Siren | 2-core, 2×0.75 | SIREN relay NO (switched +), XL4015 IN− (shared screw) | 24 V siren |
+| 24 V in | 2-core, 2×0.75 | 2 A fuse → 1N5822 → SIREN relay COM → jumper → XL4015 IN+; 24V− → XL4015 IN− | Gate controller 24 V AUX output |
+
 ### Layout in the box
 
 ```
