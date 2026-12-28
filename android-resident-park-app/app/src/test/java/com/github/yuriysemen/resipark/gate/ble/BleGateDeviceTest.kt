@@ -77,6 +77,9 @@ class BleGateDeviceTest {
         assertFalse(m.closedSwitch)
         assertEquals(20, m.autoCloseS)
         assertEquals(14, m.autoCloseInS)
+        assertNull(m.singleInput) // firmware before 0.2.0
+        assertEquals(true, GateStateMessage.parse("""{"gate":"closed","input":"single"}""")!!.singleInput)
+        assertEquals(false, GateStateMessage.parse("""{"gate":"closed","input":"separate"}""")!!.singleInput)
         assertNull(GateStateMessage.parse("{}"))
     }
 
@@ -136,6 +139,29 @@ class BleGateDeviceTest {
         r.device.onState(state("closed", autoclose = 20), 200)
         r.device.setAppAutoClose(0)
         assertEquals("CONFIG AUTOCLOSE OFF", r.commands().last())
+    }
+
+    @Test
+    fun singleInputSettingIsSentWhenControllerDiffers() {
+        val r = Rig(secret)
+        r.device.setSingleInput(true)
+        assertTrue(r.written.isEmpty()) // not connected yet
+        r.connect()
+        assertEquals(listOf("CONFIG INPUT SINGLE"), r.commands())
+        r.device.onState(state("closed"), 100) // still reports separate: not sent twice
+        assertEquals(1, r.written.size)
+        val single = """{"gate":"closed","closed":1,"open":0,"autoclose":0,"autoclose_in":-1,"input":"single","seq":2}"""
+        r.device.onState(single, 200)
+        r.device.setSingleInput(false)
+        assertEquals("CONFIG INPUT SEPARATE", r.commands().last())
+    }
+
+    @Test
+    fun separateInputIsNotSentToOldFirmware() {
+        val r = Rig(secret)
+        r.device.setSingleInput(false)
+        r.connect() // reports no "input" at all
+        assertTrue(r.commands().none { it.startsWith("CONFIG INPUT") })
     }
 
     @Test

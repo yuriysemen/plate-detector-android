@@ -225,6 +225,7 @@ dependencies {
 
     implementation(libs.litert)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.zxing.core) // pairing QR code (REQ-048)
 
     testImplementation(libs.junit)
 

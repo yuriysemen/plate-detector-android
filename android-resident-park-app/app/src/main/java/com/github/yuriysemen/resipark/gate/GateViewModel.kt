@@ -19,6 +19,13 @@ import com.github.yuriysemen.resipark.gate.ble.BleGateScanner
 import com.github.yuriysemen.resipark.gate.ble.CommandSigner
 import com.github.yuriysemen.resipark.gate.ble.FoundController
 import com.github.yuriysemen.resipark.gate.ble.LinkState
+import com.github.yuriysemen.resipark.monitor.IpAllowList
+import com.github.yuriysemen.resipark.monitor.MonitorConfig
+import com.github.yuriysemen.resipark.monitor.MonitorHub
+import com.github.yuriysemen.resipark.monitor.MonitorSettings
+import com.github.yuriysemen.resipark.monitor.PairedMonitor
+import com.github.yuriysemen.resipark.monitor.protocol.MonitorProtocol
+import com.github.yuriysemen.resipark.monitor.protocol.PairingInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -30,6 +37,8 @@ data class GateLinkUi(
     val secretSet: Boolean,
     /** The controller closes the gate this many seconds after it's fully open. */
     val autoCloseS: Int,
+    /** The gate has one step-by-step input (open / stop / close) on relay 3. */
+    val singleInput: Boolean,
     val scanning: Boolean,
     val found: List<FoundController>,
     /** The controller's answer to the last command. */
@@ -47,6 +56,8 @@ data class GateUiState(
     val accessList: List<AccessEntry>,
     /** Every car opens the gate (exit camera); the access list is ignored. */
     val everyCarAllowed: Boolean,
+    /** "Siren (alarm)" setting (REQ-049): off hides the siren button and never sounds it. */
+    val alarmEnabled: Boolean,
     val link: GateLinkUi,
 )
 
@@ -68,6 +79,8 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         if (it <= 0) BleGateProtocol.DEFAULT_AUTO_CLOSE_S else it
     }
 
+    private var singleInput = prefs.getBoolean(KEY_SINGLE_INPUT, false)
+
     private var client: BleGateClient? = null
     private var bleDevice: BleGateDevice? = null
     private var gate: GateDevice = buildDevice()
@@ -79,15 +92,51 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
 
     private var accessList: List<AccessEntry> = loadAccessList()
     private var everyCarAllowed: Boolean = prefs.getBoolean(KEY_EVERY_CAR, false)
+    private var alarmEnabled: Boolean = prefs.getBoolean(KEY_ALARM, true)
 
     private val _state = MutableStateFlow(buildState())
     val state: StateFlow<GateUiState> = _state.asStateFlow()
+
+    // ---- Gate Monitor (REQ-048) ----
+
+    private val monitorSettings = MonitorSettings(app)
+    private val _monitorConfig = MutableStateFlow(monitorSettings.load())
+    val monitorConfig: StateFlow<MonitorConfig> = _monitorConfig.asStateFlow()
+
+    /** Access list check for the monitor's box colours; read from the camera analysis thread. */
+    @Volatile private var allowCheck: (String) -> Boolean = { false }
+
+    val monitor = MonitorHub(app, object : MonitorHub.Bridge {
+        override fun openByMonitor(name: String): String {
+            var answer = "Open sent"
+            act {
+                controller.open(now(), "by monitor $name")
+                if (!gate.online) answer = "Not opened: gate controller not connected"
+            }
+            return answer
+        }
+        override fun closeByMonitor(name: String): String {
+            var answer = ""
+            act { answer = controller.close("by monitor $name") }
+            return answer
+        }
+        override fun sirenOffByMonitor(name: String): String {
+            var answer = ""
+            act { answer = controller.sirenOff("by monitor $name") }
+            return answer
+        }
+        override fun log(text: String) = act { controller.logInfo(text) }
+        override fun isAllowed(plate: String): Boolean = allowCheck(plate)
+    })
 
     init {
         prefs.edit { remove(KEY_LEGACY_SOURCE); remove("call_number") }  // both features removed
         controller.accessList = accessList
         controller.everyCarAllowed = everyCarAllowed
+        controller.setAlarmEnabled(alarmEnabled, log = false)
         client?.start()
+        updateAllowCheck()
+        monitor.apply(_monitorConfig.value)
         viewModelScope.launch {
             while (isActive) {
                 controller.tick(now())
@@ -119,8 +168,16 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
     fun setEveryCarAllowed(on: Boolean) = act {
         everyCarAllowed = on
         controller.everyCarAllowed = on
+        updateAllowCheck()
         prefs.edit { putBoolean(KEY_EVERY_CAR, on) }
         controller.logInfo(if (on) "Every car allowed: on" else "Every car allowed: off (access list)")
+    }
+
+    /** The "Siren (alarm)" setting (REQ-049). */
+    fun setAlarmEnabled(on: Boolean) = act {
+        alarmEnabled = on
+        controller.setAlarmEnabled(on)
+        prefs.edit { putBoolean(KEY_ALARM, on) }
     }
 
     /**
@@ -182,6 +239,13 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         gate.setAppAutoClose(autoCloseS)
     }
 
+    /** Gate input mode: one step-by-step input on relay 3 (true) or separate OPEN / CLOSE inputs. */
+    fun setSingleInput(on: Boolean) = act {
+        singleInput = on
+        prefs.edit { putBoolean(KEY_SINGLE_INPUT, on) }
+        gate.setSingleInput(on)
+    }
+
     fun startScan() = act {
         found = emptyList()
         scanning = scanner.start { list ->
@@ -198,7 +262,58 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
     /** After the user granted the Bluetooth permissions: connect now instead of at the next retry. */
     fun onBluetoothPermissionsGranted() = act { rebuildGate() }
 
+    // ---- Monitoring settings (⋮ → Monitoring…) ----
+
+    private fun updateMonitorConfig(change: (MonitorConfig) -> MonitorConfig) {
+        val c = change(_monitorConfig.value).let { if (it.allowList.isEmpty()) it.copy(enabled = false) else it }
+        monitorSettings.save(c)
+        _monitorConfig.value = c
+        monitor.apply(c)
+    }
+
+    /** Can only turn on with at least one allowed address. */
+    fun setMonitoringEnabled(on: Boolean) = updateMonitorConfig { it.copy(enabled = on && it.allowList.isNotEmpty()) }
+
+    /** Returns false if [entry] isn't a valid address or pattern. */
+    fun addAllowedAddress(entry: String): Boolean {
+        val e = IpAllowList.parseEntry(entry) ?: return false
+        updateMonitorConfig { if (e in it.allowList) it else it.copy(allowList = it.allowList + e) }
+        return true
+    }
+
+    fun removeAllowedAddress(entry: String) = updateMonitorConfig { it.copy(allowList = it.allowList - entry) }
+
+    fun setGateName(name: String) = updateMonitorConfig { it.copy(gateName = name.trim().ifEmpty { "Gate" }) }
+
+    fun setTalkVolume(v: Float) = updateMonitorConfig { it.copy(talkVolume = v.coerceIn(0f, 1f)) }
+
+    /**
+     * Pairs a new monitor called [name]: creates its id and secret, and returns the text for the
+     * QR code the monitor scans. [host] is this phone's address put in the code.
+     */
+    fun pairMonitor(name: String, host: String): String {
+        val m = PairedMonitor(
+            idHex = MonitorProtocol.toHex(MonitorProtocol.randomBytes(MonitorProtocol.ID_LEN)),
+            name = name.trim().ifEmpty { "Monitor" },
+            secretHex = MonitorProtocol.toHex(MonitorProtocol.randomBytes(MonitorProtocol.SECRET_LEN)),
+            mayControl = true,
+        )
+        updateMonitorConfig { it.copy(monitors = it.monitors + m) }
+        act { controller.logInfo("Monitor paired: ${m.name}") }
+        val c = _monitorConfig.value
+        return PairingInfo(host, MonitorProtocol.PORT, c.gateIdHex, c.gateName, m.idHex, m.secretHex, m.name).toText()
+    }
+
+    fun removeMonitor(idHex: String) = updateMonitorConfig { c -> c.copy(monitors = c.monitors.filterNot { it.idHex == idHex }) }
+
+    fun removeAllMonitors() = updateMonitorConfig { it.copy(monitors = emptyList()) }
+
+    fun setMonitorMayControl(idHex: String, may: Boolean) = updateMonitorConfig { c ->
+        c.copy(monitors = c.monitors.map { if (it.idHex == idHex) it.copy(mayControl = may) else it })
+    }
+
     override fun onCleared() {
+        monitor.shutdown()
         scanner.stop()
         client?.stop()
         super.onCleared()
@@ -214,18 +329,49 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publish() {
         _state.value = buildState()
+        if (monitor.hasClients) monitor.publishStatus(monitorStatus(_state.value))
     }
+
+    private fun updateAllowCheck() {
+        val list = accessList
+        val every = everyCarAllowed
+        allowCheck = { plate ->
+            every || GateController.normalizePlate(plate).let { key ->
+                list.any { it.key == key && it.isActive(System.currentTimeMillis()) }
+            }
+        }
+    }
+
+    /** The gate status a monitor shows (REQ-048 §6). */
+    private fun monitorStatus(s: GateUiState): JSONObject = JSONObject()
+        .put("gate", s.gate.status.name)
+        .put("position", s.gate.position.toDouble())
+        .put("siren", s.gate.sirenOn)
+        .put("alarm", s.alarmEnabled)
+        .put("autoCloseInS", s.autoCloseInMs?.let { (it + 999) / 1000 } ?: -1)
+        .put("controllerOnline", gate.online)
+        .put("link", s.link.linkState.name)
+        .put("everyCar", s.everyCarAllowed)
+        .put("alerts", JSONArray().apply { s.gate.alerts.forEach { put(it.message) } })
+        .put("recent", JSONArray().apply {
+            s.gate.recentPlates.forEach {
+                put(JSONObject().put("plate", it.plate).put("decision", it.decision.name)
+                    .put("detail", it.detail).put("t", it.wallMs))
+            }
+        })
 
     private fun buildState() = GateUiState(
         gate = controller.snapshot(),
         autoCloseInMs = gate.autoCloseInMs,
         accessList = accessList,
         everyCarAllowed = everyCarAllowed,
+        alarmEnabled = alarmEnabled,
         link = GateLinkUi(
             linkState = bleDevice?.linkState ?: LinkState.NOT_SET_UP,
             address = address,
             secretSet = secretHex.isNotEmpty(),
             autoCloseS = autoCloseS,
+            singleInput = singleInput,
             scanning = scanning,
             found = found,
             lastResult = bleDevice?.lastResult,
@@ -257,6 +403,7 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         device.setAppAutoClose(autoCloseS)
+        device.setSingleInput(singleInput)
         return device
     }
 
@@ -267,6 +414,7 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         controller = GateController(gate).also {
             it.accessList = accessList
             it.everyCarAllowed = everyCarAllowed
+            it.setAlarmEnabled(alarmEnabled, log = false)
         }
         client?.start()
     }
@@ -295,6 +443,7 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveAccessList() {
         controller.accessList = accessList
+        updateAllowCheck()
         val arr = JSONArray()
         accessList.forEach { e ->
             arr.put(
@@ -320,7 +469,9 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
         const val KEY_ADDRESS = "gate_address"
         const val KEY_SECRET = "gate_secret"
         const val KEY_EVERY_CAR = "every_car_allowed"
+        const val KEY_ALARM = "alarm_enabled"
         const val KEY_AUTO_CLOSE_S = "gate_auto_close_s"
+        const val KEY_SINGLE_INPUT = "gate_single_input"
         const val TICK_MS = 100L
         val DEMO_PLATES = listOf("AA 1234 BC", "KA 0001 AB")
 

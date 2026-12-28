@@ -40,6 +40,10 @@ class SimulatedGate(
             } else {
                 motion = GateMotion.OPENING
             }
+            GateCommand.CLOSE -> if (!closedSwitch) {
+                motion = GateMotion.CLOSING
+                openSinceMs = null
+            }
         }
     }
 
@@ -48,6 +52,11 @@ class SimulatedGate(
      * the app. To the gate it's the same as an OPEN; the app only sees the gate start moving.
      */
     fun openWithRemote() = send(GateCommand.OPEN)
+
+    var sirenOn = false
+        private set
+
+    override fun setSiren(on: Boolean) { sirenOn = on }
 
     override fun setAppAutoClose(seconds: Int) {
         autoCloseMs = if (seconds > 0) seconds * 1000L else ownAutoCloseMs

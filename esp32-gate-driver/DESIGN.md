@@ -64,7 +64,7 @@ data flow, storage, and the matching app side. Target board: ESP32 DevKit V1, 30
 | `src/main.cpp` | — | no | Boot order, the loop, wiring modules together |
 | `src/gate_config.h` | — | — | Pins, active levels, timings, BLE UUIDs |
 | `src/secrets.h` | — | — | Passkey and shared secret; git-ignored, made by `tools/gen_secret.py` (`secrets.example.h` committed) |
-| `src/core/command.{h,cpp}` | `Command` / parser | yes | Text → `Command{type, arg}`; `OPEN`, `CLOSE`, `SIREN ON/OFF`, `HOLD n`, `CONFIG AUTOCLOSE n/OFF`, `PING`, `STATE`, `UNPAIR` (serial only) |
+| `src/core/command.{h,cpp}` | `Command` / parser | yes | Text → `Command{type, arg}`; `OPEN`, `CLOSE`, `SIREN ON/OFF`, `HOLD n`, `CONFIG AUTOCLOSE n/OFF`, `CONFIG INPUT SINGLE/SEPARATE`, `PING`, `STATE`, `UNPAIR` (serial only) |
 | `src/core/sha256.{h,cpp}` | `Sha256`, `hmacSha256` | yes | Small portable SHA-256/HMAC, so the same code runs on the board and in the tests |
 | `src/core/auth.{h,cpp}` | `CommandAuth` | yes | Splits `<counter> <command> <hmac>`, checks HMAC-SHA256 (truncated) and counter > last; the nonce |
 | `src/core/dispatcher.{h,cpp}` | `Dispatcher` | yes | Applies a command to the modules through interfaces; returns `OK …` / `ERR …` |
@@ -186,6 +186,44 @@ restarts the 60 s.
 | fast blink, 100 ms | `FAULT` or `close_failed` |
 | 3 quick flashes | a command was rejected (bad signature/counter) |
 
+### 4.6 Single-button gate input (`CONFIG INPUT SINGLE`)
+
+For operators with one step-by-step input (PP / START), such as the AN-Motors ASG600: each pulse is
+the next step, **open → stop → close → stop**. Relay 3 (D25) goes to that input; relay 1 is
+disabled. Relay 3 stays enabled even with auto-close off, because opening needs it. Both reed
+switches are required. A pulse that could stop the gate is never sent:
+
+| Request | Gate | What happens |
+|---|---|---|
+| `OPEN` | `closed` | Pulse on D25; for `STEP_OPEN_GUARD_MS` (10 s) after it, a gate still seen closed counts as starting, so another `OPEN` sends nothing (`OK OPEN (opening, no pulse)`) |
+| `OPEN` | `open` | No pulse; the close countdown restarts (`OK OPEN (already open, no pulse)`) |
+| `OPEN` | `between` | No pulse (moving or stopped part-way); the opening counts as the app's |
+| `OPEN` / `CLOSE` | `fault` | `ERR gate fault` |
+| `CLOSE` | `open` | Pulse; starts the closing rounds below |
+| `CLOSE` | `between` | `OK CLOSE (closing, no pulse)` while closing, else `ERR gate moving` |
+| `CLOSE` | `closed` | `OK CLOSE (already closed, no pulse)` |
+
+Counting works as in §4.3 (from fully open, only openings by the app). **Closing** then runs in
+rounds, and only the closed reed ends it: `open` and `between` are ignored while closing, because
+the gate is often there between pulses.
+
+```
+   COUNTING ── deadline ──► CLOSING: round 1, pulse 1
+   CLOSING
+     ├─ gate becomes CLOSED ──► IDLE (close_failed cleared)
+     ├─ STEP_CLOSE_WAIT_MS (30 s) since the last pulse, not closed:
+     │     pulses < STEP_CLOSE_PULSES (3) ──► one more pulse
+     │     else, round < STEP_CLOSE_ROUNDS (5) ──► pause STEP_ROUND_GAP_MS (60 s) ──► next round, pulse 1
+     │     else ──► FAILED (close_failed = 1, no more pulses)
+     └─ OPEN command while the gate is fully open (a car) ──► COUNTING (fresh N s)
+   FAILED ── gate becomes CLOSED ──► IDLE
+```
+
+- A close pulse is never sent while the gate reads `closed`, because it would open it again. If the
+  remote closed the gate in the same pass, the pulse is dropped and auto-close goes back to IDLE.
+- Every close pulse is logged on serial: `Auto-close pulse on D25: round r/5, pulse p/3`.
+- All the timings are in `gate_config.h`.
+
 ---
 
 ## 5. Commands and authentication
@@ -224,7 +262,9 @@ mac16 = first 16 hex chars of HMAC-SHA256(secret, nonce || " " || counter || " "
 
 `OK OPEN`, `OK CLOSE`, `OK SIREN ON`, `OK HOLD 10`, `OK CONFIG AUTOCLOSE 20`, `OK PING`,
 `ERR auth`, `ERR replay`, `ERR busy`, `ERR disabled` (CLOSE with auto-close off, relay 4), `ERR bad command`,
-`ERR range` (e.g. `CONFIG AUTOCLOSE 3`).
+`ERR range` (e.g. `CONFIG AUTOCLOSE 3`); with a single input (§4.6) also `ERR gate moving`,
+`ERR gate fault`, and OK answers with a reason when no pulse was sent, e.g.
+`OK OPEN (already open, no pulse)`.
 
 ---
 
@@ -257,9 +297,10 @@ mac16 = first 16 hex chars of HMAC-SHA256(secret, nonce || " " || counter || " "
 
 ```json
 {"gate":"open","closed":0,"open":1,"siren":0,"relays":[0,0,0,0],
- "autoclose":20,"autoclose_in":14,"close_failed":0,"uptime":1234,"seq":57}
+ "autoclose":20,"autoclose_in":14,"close_failed":0,"input":"separate","uptime":1234,"seq":57}
 ```
 
+- `input`: `"single"` or `"separate"` (§4.6); also in `info`. Missing before firmware 0.2.0.
 - `seq` goes up by 1 per notification, so the app can spot missed ones.
 - **Published:** on any change of gate, siren, relays, auto-close state or `close_failed`; every
   1 s while COUNTING; otherwise every 5 s. The 5-second notification doubles as the heartbeat the
@@ -274,6 +315,7 @@ mac16 = first 16 hex chars of HMAC-SHA256(secret, nonce || " " || counter || " "
 | Key | Type | Default | Set by |
 |---|---|---|---|
 | `autoclose_s` | u16 | 20 (`DEFAULT_AUTOCLOSE_S`; 0 = off) | `CONFIG AUTOCLOSE` |
+| `single_input` | bool | false | `CONFIG INPUT SINGLE` / `SEPARATE` |
 | `boot_count` | u32 | 0 | incremented at boot (diagnostics, in `info`) |
 
 Fixed things stay in `gate_config.h` and `secrets.h` and change only by re-flashing: pins, reed level, pulse lengths,
@@ -351,7 +393,7 @@ GateController ──uses──► GateDevice (interface, exists)
 - **Connection health:** the controller sends `state` at least every 5 s, so the app needs no `PING`.
   No `state` for 15 s → offline; offline for 10 s more → "Gate controller offline" alert. Reconnect
   with back-off: 1, 2, 5, 10 s, then every 10 s.
-- **⋮ → Gate controller…:**
+- **☰ → Gate controller…:**
   - scan list with RSSI, passkey entry by the system pairing dialog, secret entry by typing
     (empty = the built-in development secret);
   - "Close the gate after N s" (5–300, default 20); no on/off choice.

@@ -121,14 +121,34 @@ fun AccessListScreen(state: GateUiState, vm: GateViewModel, onClose: () -> Unit)
                 )
             }
         ) { padding ->
+          Column(Modifier.fillMaxSize().padding(padding)) {
+            // "Every car allowed" (e.g. an exit camera): the list below is then ignored.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { vm.setEveryCarAllowed(!state.everyCarAllowed) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Every car allowed", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (state.everyCarAllowed) "Every car opens the gate, read or not. The list below is ignored."
+                        else "Only the plates below open the gate.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(checked = state.everyCarAllowed, onCheckedChange = { vm.setEveryCarAllowed(it) })
+            }
+            HorizontalDivider()
             if (entries.isEmpty()) {
                 Text(
-                    "No plates yet. Nobody opens the gate automatically.",
-                    modifier = Modifier.padding(padding).padding(24.dp),
+                    if (state.everyCarAllowed) "No plates yet." else "No plates yet. Nobody opens the gate automatically.",
+                    modifier = Modifier.padding(24.dp),
                     style = MaterialTheme.typography.bodyLarge
                 )
             } else {
-                LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+                LazyColumn(Modifier.fillMaxSize()) {
                     items(entries, key = { it.id }) { entry ->
                         Row(
                             modifier = Modifier
@@ -160,6 +180,7 @@ fun AccessListScreen(state: GateUiState, vm: GateViewModel, onClose: () -> Unit)
                     }
                 }
             }
+          }
         }
 
         editing?.let { target ->

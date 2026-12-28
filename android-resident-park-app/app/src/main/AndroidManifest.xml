@@ -26,13 +26,20 @@
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
 
-    <!-- The app needs no network. ML Kit's datatransport dependency merges INTERNET in to send
-         Google diagnostic telemetry; removing it keeps everything on the device. OCR still works
-         because the text-recognition model is bundled. ACCESS_NETWORK_STATE is left in place:
-         datatransport schedules its upload job with a network constraint, which requires it. -->
-    <uses-permission
-        android:name="android.permission.INTERNET"
-        tools:node="remove" />
+    <!-- Gate Monitor (REQ-048): a server for paired monitor phones on the local network. Android
+         has no LAN-only permission, so INTERNET is needed for any socket. The app never connects
+         out: it only listens, only while Monitoring is switched on (off by default), and only
+         answers addresses on the user's allow list. RECORD_AUDIO: the gate microphone, used only
+         while a connected monitor listens. Wi-Fi state + multicast: NSD (mDNS) announcement. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17+: runtime permission for any local-network traffic, incoming included. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
 
     <!-- Required: the app only works with the back camera (CameraSelector.DEFAULT_BACK_CAMERA) and
          has no no-camera fallback, so Play must not offer it to devices without one. -->
@@ -57,6 +64,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+    
+        <!-- ML Kit's datatransport sends Google diagnostic telemetry. INTERNET is back for the Gate
+             Monitor (REQ-048), so its backend discovery and upload schedulers are removed: with no
+             backend registered, nothing is sent. OCR is unaffected (the model is bundled). -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+            tools:node="remove" />
+        <receiver
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+            tools:node="remove" />
     </application>
 
 </manifest>

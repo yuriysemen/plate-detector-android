@@ -641,6 +641,7 @@ private fun LiveDetectionUi(
                                 camera = cam
                                 meteringPointFactory = factory
                             },
+                            onFrameAnalyzed = { frame, dets -> gateVm.monitor.offerFrame(frame, dets) },
                             onResult = { dets, w, h, _ ->
                                 val now = SystemClock.elapsedRealtime()
                                 val shouldBeep = dets.isNotEmpty() &&
@@ -849,13 +850,12 @@ private fun LiveDetectionUi(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onRequestOpenSettings) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = "Open settings",
-                        tint = Color.White
-                    )
-                }
+                // The app's only menu: access list, every car, gate controller, monitoring, settings.
+                com.github.yuriysemen.resipark.gate.MainMenuButton(
+                    state = gateState,
+                    vm = gateVm,
+                    onOpenSettings = onRequestOpenSettings
+                )
 
                 // Status between the menu button and the dot, only while detection is running.
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -1023,6 +1023,8 @@ private fun CameraPreviewWithAnalysis(
     isDetectionEnabled: Boolean,
     onProcessingChanged: (Boolean) -> Unit,
     onCameraReady: (Camera, MeteringPointFactory) -> Unit,
+    /** On the analysis thread, with the frame the detector used; must return at once (REQ-048). */
+    onFrameAnalyzed: (Bitmap, List<Detection>) -> Unit = { _, _ -> },
     onResult: (List<Detection>, Int, Int, Long) -> Unit
 ) {
     val context = LocalContext.current
@@ -1035,6 +1037,7 @@ private fun CameraPreviewWithAnalysis(
     val onResultState by rememberUpdatedState(onResult)
     val onProcessingChangedState by rememberUpdatedState(onProcessingChanged)
     val scanIntervalMsState by rememberUpdatedState(scanIntervalMs)
+    val onFrameAnalyzedState by rememberUpdatedState(onFrameAnalyzed)
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -1146,6 +1149,9 @@ private fun CameraPreviewWithAnalysis(
                     }
 
                     val ms = (System.nanoTime() - t0) / 1_000_000
+
+                    // Gate Monitor: hands the frame over (copied, encoded elsewhere) or skips it.
+                    runCatching { onFrameAnalyzedState(rotated, dets) }
 
                     val frameW = rotated.width
                     val frameH = rotated.height

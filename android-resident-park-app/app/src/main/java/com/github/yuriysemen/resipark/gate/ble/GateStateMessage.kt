@@ -12,6 +12,11 @@ data class GateStateMessage(
     /** Seconds until the app-controlled close, or -1 when no countdown runs. */
     val autoCloseInS: Int,
     val closeFailed: Boolean,
+    /**
+     * Gate input mode: true = one step-by-step input on relay 3 (`"input":"single"`), false =
+     * separate OPEN / CLOSE inputs; null from firmware older than 0.2.0, which has no such setting.
+     */
+    val singleInput: Boolean?,
     val seq: Long,
 ) {
     companion object {
@@ -33,6 +38,7 @@ data class GateStateMessage(
                 autoCloseS = f["autoclose"]?.toIntOrNull() ?: 0,
                 autoCloseInS = f["autoclose_in"]?.toIntOrNull() ?: -1,
                 closeFailed = f["close_failed"] == "1",
+                singleInput = f["input"]?.trim('"')?.let { it == "single" },
                 seq = f["seq"]?.toLongOrNull() ?: 0,
             )
         }

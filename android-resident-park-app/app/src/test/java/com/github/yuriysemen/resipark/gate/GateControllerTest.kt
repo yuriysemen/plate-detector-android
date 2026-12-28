@@ -323,4 +323,92 @@ class GateControllerTest {
         assertEquals("BC 9999 AA", controller.snapshot().lastDeniedPlate)
     }
 
+
+    // ---- Gate Monitor actions (REQ-048 §6a) ----
+
+    @Test
+    fun monitorCloseNowClosesAnOpenGate() {
+        controller.open(now, "by monitor Guard")
+        run(8_100)
+        assertEquals(GateStatus.OPEN, controller.status())
+        assertEquals("Close sent", controller.close("by monitor Guard"))
+        run(100)
+        assertEquals(GateStatus.CLOSING, controller.status())
+        run(8_100)
+        assertEquals(GateStatus.CLOSED, controller.status())
+        assertTrue(controller.snapshot().events.any { it.text == "Close: by monitor Guard" })
+    }
+
+    @Test
+    fun monitorCloseOnClosedGateDoesNothing() {
+        assertEquals("The gate is already closed", controller.close("by monitor Guard"))
+        run(500)
+        assertEquals(GateStatus.CLOSED, controller.status())
+    }
+
+    @Test
+    fun monitorCloseWhileControllerOfflineIsRefused() {
+        val offline = object : GateDevice by SimulatedGate() {
+            override val online: Boolean get() = false
+        }
+        val c = GateController(offline, wallClock = { 0L })
+        assertEquals("Not closed: gate controller not connected", c.close("by monitor Guard"))
+    }
+
+    @Test
+    fun alarmOffNeverSoundsTheSiren() {
+        controller.setAlarmEnabled(false)
+        controller.setSiren(true, "button")
+        assertFalse(gate.sirenOn)
+        assertFalse(controller.snapshot().sirenOn)
+        assertTrue(AlertType.MANUAL_ALARM !in alertTypes())
+        assertEquals("Siren not sounded (button): alarm is off", controller.snapshot().events.first().text)
+        assertEquals("The siren is already off", controller.sirenOff("by monitor Guard"))
+    }
+
+    @Test
+    fun alarmTurnedOffWhileSoundingStopsTheSiren() {
+        controller.setSiren(true, "button")
+        assertTrue(gate.sirenOn)
+        controller.setAlarmEnabled(false)
+        assertFalse(gate.sirenOn)
+        assertFalse(controller.snapshot().sirenOn)
+        assertTrue(AlertType.MANUAL_ALARM !in alertTypes())
+        assertEquals("Alarm turned off — siren stopped", controller.snapshot().events.first().text)
+    }
+
+    @Test
+    fun alertsAreStillRaisedWithTheAlarmOff() {
+        val sim = SimulatedGate()
+        val offline = object : GateDevice by sim {
+            override val online: Boolean get() = false
+        }
+        val c = GateController(offline, wallClock = { 0L })
+        c.setAlarmEnabled(false)
+        c.open(0L, "button")
+        assertTrue(c.snapshot().alerts.any { it.type == AlertType.NOT_OPENED })
+        assertFalse(sim.sirenOn)
+    }
+
+    @Test
+    fun alarmBackOnSoundsAgainAndRestoringDoesNotLog() {
+        controller.setAlarmEnabled(false, log = false)
+        assertTrue(controller.snapshot().events.isEmpty())
+        controller.setAlarmEnabled(true)
+        assertEquals("Alarm on", controller.snapshot().events.first().text)
+        controller.setSiren(true, "button")
+        assertTrue(gate.sirenOn)
+    }
+
+    @Test
+    fun monitorSirenOffSilencesAndClearsTheAlarm() {
+        controller.setSiren(true, "button")
+        assertTrue(gate.sirenOn)
+        assertTrue(AlertType.MANUAL_ALARM in alertTypes())
+        assertEquals("Siren off", controller.sirenOff("by monitor Guard"))
+        assertFalse(gate.sirenOn)
+        assertFalse(controller.snapshot().sirenOn)
+        assertFalse(AlertType.MANUAL_ALARM in alertTypes())
+        assertEquals("The siren is already off", controller.sirenOff("by monitor Guard"))
+    }
 }

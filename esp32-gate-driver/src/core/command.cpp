@@ -85,6 +85,11 @@ Command parseCommand(const char* text) {
     if (s < kAutoCloseMinS || s > kAutoCloseMaxS) return fail(CmdError::Range);
     return make(CmdType::ConfigAutoClose, s);
   }
+  if (n == 3 && !strcmp(t[0], "CONFIG") && !strcmp(t[1], "INPUT")) {
+    if (!strcmp(t[2], "SINGLE")) return make(CmdType::ConfigInput, 1);
+    if (!strcmp(t[2], "SEPARATE")) return make(CmdType::ConfigInput, 0);
+    return fail(CmdError::Unknown);
+  }
   return fail(CmdError::Unknown);
 }
 
@@ -98,6 +103,9 @@ void commandName(const Command& c, char* out, int outLen) {
     case CmdType::ConfigAutoClose:
       if (c.arg == 0) snprintf(out, outLen, "CONFIG AUTOCLOSE OFF");
       else snprintf(out, outLen, "CONFIG AUTOCLOSE %ld", (long)c.arg);
+      break;
+    case CmdType::ConfigInput:
+      snprintf(out, outLen, "CONFIG INPUT %s", c.arg ? "SINGLE" : "SEPARATE");
       break;
     case CmdType::Ping: snprintf(out, outLen, "PING"); break;
     case CmdType::State: snprintf(out, outLen, "STATE"); break;

@@ -53,3 +53,6 @@ mirrors the `status:` field in the doc's own frontmatter — `draft` (proposed, 
 | [045](REQ-045-done-plate-number-pattern-resolution.md) | done | End-User App — Plate Number Pattern Resolution (UA + EU, Formats in Use Since 2010) |
 | [046](REQ-046-done-collection-app-end-user-look.md) | done | Collection App — End-User App Look (Full-Screen Camera, Minimal Overlay), Fixed HD Frames, Plate Patterns, Duplicate Boxes |
 | [047](REQ-047-draft-esp32-gate-driver.md) | draft | ESP32 Gate Driver — Bluetooth LE Gate Controller for ResiPark (Firmware + App Link) |
+| [048](REQ-048-draft-gate-monitor-app.md) | draft | Gate Monitor — Live View, Live Audio and Talk-Back from ResiPark to a Second Phone |
+| [049](REQ-049-draft-resipark-alarm-on-off.md) | draft | ResiPark — Alarm (Siren) On/Off Setting |
+| [050](REQ-050-done-resipark-single-main-menu.md) | done | ResiPark — One Main Menu (Top Left), "Every car allowed" in the Access List |

@@ -13,5 +13,6 @@ class AnswerTextTest {
         assertTrue(answerText("ERR busy").startsWith("ERR busy — ignored"))
         assertTrue(answerText("ERR auth").contains("secret"))
         assertTrue(answerText("ERR something new").endsWith("refused"))
+        assertTrue(answerText("ERR gate moving").contains("could stop it"))
     }
 }

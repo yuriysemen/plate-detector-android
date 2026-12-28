@@ -25,11 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,8 +85,8 @@ internal fun statusDetail(
 
 /**
  * Gate control panel drawn over the bottom of the camera screen: gate picture and state (or the
- * gate controller link status), Open, alarm, alerts, the access result for the last unknown
- * plate, the event log, the access list and the gate controller settings.
+ * gate controller link status), Open, alarm (if the "Siren (alarm)" setting is on), alerts, the access result for the last unknown
+ * plate, and the event log. The access list, gate controller and monitoring are in the top-left menu ([MainMenuButton]).
  */
 @Composable
 fun GatePanel(
@@ -97,9 +96,7 @@ fun GatePanel(
 ) {
     val gate = state.gate
     var showLog by remember { mutableStateOf(false) }
-    var showMenu by remember { mutableStateOf(false) }
-    var showAccessList by remember { mutableStateOf(false) }
-    var showGateController by remember { mutableStateOf(false) }
+    val monitorUi by vm.monitor.ui.collectAsState()
     // Plate from the "not allowed" banner being added to the access list.
     var addingDenied by remember { mutableStateOf<String?>(null) }
 
@@ -139,27 +136,25 @@ fun GatePanel(
             IconButton(onClick = { showLog = !showLog }) {
                 Icon(Icons.Default.History, contentDescription = "Event log", tint = Color.White)
             }
-            Box {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Gate menu", tint = Color.White)
-                }
-                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Access list…") },
-                        onClick = { showMenu = false; showAccessList = true }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Every car allowed") },
-                        trailingIcon = {
-                            Checkbox(checked = state.everyCarAllowed, onCheckedChange = null)
-                        },
-                        onClick = { showMenu = false; vm.setEveryCarAllowed(!state.everyCarAllowed) }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Gate controller…") },
-                        onClick = { showMenu = false; showGateController = true }
-                    )
-                }
+        }
+
+        // People at the gate see that someone watches and listens (REQ-048 §5, §7).
+        monitorUi.talking?.let { who ->
+            Banner(color = Color(0xFF1565C0)) {
+                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text("Speaking: $who", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            }
+        }
+        if (monitorUi.connected.isNotEmpty() && monitorUi.talking == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Visibility, contentDescription = null, tint = AMBER, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Monitored: " + monitorUi.connected.joinToString(),
+                    color = AMBER,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 
@@ -193,24 +188,21 @@ fun GatePanel(
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             PanelButton("Open", Modifier.weight(1f), onClick = vm::open)
-            IconButton(onClick = vm::toggleSiren) {
-                Icon(
-                    Icons.Default.NotificationsActive,
-                    contentDescription = if (gate.sirenOn) "Siren off" else "Siren on",
-                    tint = if (gate.sirenOn) RED else Color.White
-                )
+            // No siren button while the alarm is off (REQ-049): Open takes the whole row.
+            if (state.alarmEnabled) {
+                IconButton(onClick = vm::toggleSiren) {
+                    Icon(
+                        Icons.Default.NotificationsActive,
+                        contentDescription = if (gate.sirenOn) "Siren off" else "Siren on",
+                        tint = if (gate.sirenOn) RED else Color.White
+                    )
+                }
             }
         }
 
         if (showLog) EventLog(gate.events)
     }
 
-    if (showAccessList) {
-        AccessListScreen(state = state, vm = vm, onClose = { showAccessList = false })
-    }
-    if (showGateController) {
-        GateControllerDialog(state = state, vm = vm, onDismiss = { showGateController = false })
-    }
     addingDenied?.let { plate ->
         AccessEntryEditor(
             entry = null,

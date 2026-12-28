@@ -43,7 +43,8 @@ BleLink ble;
 PulseOutput openPulse(OPEN_PULSE_MS, PULSE_MIN_GAP_MS);
 PulseOutput closePulse(CLOSE_PULSE_MS, PULSE_MIN_GAP_MS);
 SirenLogic siren(SIREN_MAX_MS);
-AutoClose autoClose(CLOSE_TIMEOUT_MS);
+AutoClose autoClose(CLOSE_TIMEOUT_MS, StepRetry{STEP_CLOSE_PULSES, STEP_CLOSE_WAIT_MS, STEP_CLOSE_ROUNDS,
+                                               STEP_ROUND_GAP_MS});
 ReedDecoder reeds(REED_ACTIVE_LEVEL, REED_DEBOUNCE_MS);
 CommandAuth auth;
 StatePublisher publisher;
@@ -63,6 +64,7 @@ void buildInfo(char* out, size_t len) {
   i.sirenMaxS = SIREN_MAX_MS / 1000;
   i.reed = REED_MODE_NAME;
   i.autoclose = autoClose.delaySeconds();
+  i.singleInput = autoClose.singleInput();
   i.bootCount = settings.bootCount();
   formatInfo(out, len, i);
 }
@@ -75,6 +77,13 @@ class Hooks : public DispatchHooks {
     buildInfo(info, sizeof(info));
     ble.setInfo(info);
   }
+  void saveSingleInput(bool on) override {
+    settings.setSingleInput(on);
+    Serial.printf("Gate input: %s\n", on ? "single (D25 = open/stop/close)" : "separate (D26 = open, D25 = close)");
+    char info[200];
+    buildInfo(info, sizeof(info));
+    ble.setInfo(info);
+  }
   void unpairAll() override {
     ble.unpairAll();
     Serial.println("All paired phones forgotten.");
@@ -83,7 +92,7 @@ class Hooks : public DispatchHooks {
   void writeInfo(char* out, size_t len) override { buildInfo(out, len); }
 } hooks;
 
-Dispatcher dispatcher(openPulse, closePulse, siren, autoClose, hooks);
+Dispatcher dispatcher(openPulse, closePulse, siren, autoClose, hooks, STEP_OPEN_GUARD_MS);
 
 // Every connection is a new signing session: a fresh nonce, and the counter starts again. The app
 // re-reads `info` and restarts its counter on every connect, so keeping the old session would
@@ -100,7 +109,7 @@ void newSession() {
 void printHelp() {
   Serial.println(
       "Commands: OPEN | CLOSE | SIREN ON | SIREN OFF | HOLD <s> | CONFIG AUTOCLOSE <5-300>|OFF |\n"
-      "          STATE | INFO | PING | UNPAIR | HELP");
+      "          CONFIG INPUT SINGLE|SEPARATE | STATE | INFO | PING | UNPAIR | HELP");
 }
 
 void handleLine(const char* text, Source src) {
@@ -136,6 +145,7 @@ uint32_t stateSignature() {
   s |= (uint32_t)autoClose.state() << 8;
   s |= (uint32_t)autoClose.closeFailed() << 11;
   s |= (uint32_t)autoClose.delaySeconds() << 12;
+  s |= (uint32_t)autoClose.singleInput() << 24;
   return s;
 }
 
@@ -155,6 +165,7 @@ void publishIfDue(uint32_t now) {
   v.autoclose = autoClose.delaySeconds();
   v.autocloseIn = autoClose.secondsLeft(now);
   v.closeFailed = autoClose.closeFailed();
+  v.singleInput = autoClose.singleInput();
   v.uptimeS = now / 1000;
   v.seq = ++stateSeq;
 
@@ -221,10 +232,10 @@ void setup() {
     auth.setSecret(secret, 32);
   }
   autoClose.setDelay(settings.autoCloseS(), reeds.state(), millis());
-  closePulse.setEnabled(autoClose.enabled());
-  Serial.printf("Gate: %s  auto-close: %s  boots: %lu\n", gateStateName(reeds.state()),
+  dispatcher.setSingleInput(settings.singleInput());  // also enables relays 1 and 3 to match
+  Serial.printf("Gate: %s  auto-close: %s  input: %s  boots: %lu\n", gateStateName(reeds.state()),
                 autoClose.enabled() ? String(autoClose.delaySeconds()).c_str() : "off",
-                (unsigned long)settings.bootCount());
+                settings.singleInput() ? "single (D25)" : "separate", (unsigned long)settings.bootCount());
 
   Serial.printf("Secrets: %s\n", GATE_SECRETS_SOURCE);
   ble.setConnectHandler(newSession);
@@ -246,7 +257,14 @@ void loop() {
   if (reeds.update(now, digitalRead(PIN_REED_CLOSED), digitalRead(PIN_REED_OPEN))) {
     autoClose.onGate(reeds.state(), now);
   }
-  if (autoClose.tick(now)) dispatcher.fireAutoClose(reeds.state(), now);
+  if (autoClose.tick(now) && dispatcher.fireAutoClose(reeds.state(), now)) {
+    if (autoClose.singleInput()) {
+      Serial.printf("Auto-close pulse on D25: round %u/%u, pulse %u/%u\n", autoClose.closeRound(),
+                    STEP_CLOSE_ROUNDS, autoClose.closePulses(), STEP_CLOSE_PULSES);
+    } else {
+      Serial.println("Auto-close pulse on D25");
+    }
+  }
 
   openPulse.tick(now);
   closePulse.tick(now);

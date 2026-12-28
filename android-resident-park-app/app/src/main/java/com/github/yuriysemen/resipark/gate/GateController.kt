@@ -106,6 +106,30 @@ class GateController(
      */
     var everyCarAllowed: Boolean = false
 
+    /**
+     * The "Siren (alarm)" setting (REQ-049). Off: the siren is never sounded (the gate may have
+     * none wired); alerts are still raised and shown. Change it with [setAlarmEnabled].
+     */
+    var alarmEnabled: Boolean = true
+        private set
+
+    /**
+     * Turns the alarm feature on or off. Turning it off while the siren sounds stops the siren at
+     * once and clears the alarm alert. [log] false for the value restored at start.
+     */
+    fun setAlarmEnabled(on: Boolean, log: Boolean = true) {
+        if (alarmEnabled == on) return
+        alarmEnabled = on
+        if (!on && sirenOn) {
+            sirenOn = false
+            device.setSiren(false)
+            alerts.remove(AlertType.MANUAL_ALARM)
+            if (log) log(EventKind.INFO, "Alarm turned off — siren stopped")
+        } else if (log) {
+            log(EventKind.INFO, if (on) "Alarm on" else "Alarm off")
+        }
+    }
+
     /** The app has sent OPEN and the gate hasn't reached the open end yet. */
     private var appOpening = false
     /** Who opened the gate this time; null while it's closed. */
@@ -155,8 +179,42 @@ class GateController(
         openedBy = Opener.APP
     }
 
+    /**
+     * Closes the gate now instead of waiting for the controller's close delay (a Gate Monitor's
+     * "Close now", REQ-048 §6a). The gate operator's photocells still stop it on an obstacle.
+     * Returns what to tell the person who asked.
+     */
+    fun close(reason: String): String {
+        log(EventKind.COMMAND, "Close: $reason")
+        if (!device.online) {
+            log(EventKind.INFO, "Not closed ($reason): gate controller not connected")
+            return "Not closed: gate controller not connected"
+        }
+        if (device.closedSwitch && device.motion == GateMotion.IDLE) return "The gate is already closed"
+        device.send(GateCommand.CLOSE)
+        appOpening = false
+        return "Close sent"
+    }
+
+    /**
+     * Siren off from a Gate Monitor (REQ-048 §6a): also clears the alarm alert that started it, so
+     * it doesn't sound again straight away. Returns what to tell the person who asked.
+     */
+    fun sirenOff(reason: String): String {
+        if (!sirenOn) return "The siren is already off"
+        sirenOn = false
+        device.setSiren(false)
+        alerts.remove(AlertType.MANUAL_ALARM)
+        log(EventKind.INFO, "Siren turned off $reason")
+        return "Siren off"
+    }
+
     fun setSiren(on: Boolean, reason: String) {
         if (sirenOn == on) return
+        if (on && !alarmEnabled) {
+            log(EventKind.INFO, "Siren not sounded ($reason): alarm is off")
+            return
+        }
         sirenOn = on
         device.setSiren(on)
         if (on) raise(AlertType.MANUAL_ALARM, "Alarm: $reason") else log(EventKind.INFO, "Siren off")

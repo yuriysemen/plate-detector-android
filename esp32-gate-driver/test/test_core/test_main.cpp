@@ -71,6 +71,18 @@ static void test_parse_commands() {
   TEST_ASSERT_EQUAL(0, off.arg);
 }
 
+static void test_parse_config_input() {
+  Command s = parseCommand("config input single");
+  TEST_ASSERT(s.type == CmdType::ConfigInput);
+  TEST_ASSERT_EQUAL(1, s.arg);
+  Command p = parseCommand("CONFIG INPUT SEPARATE");
+  TEST_ASSERT(p.type == CmdType::ConfigInput);
+  TEST_ASSERT_EQUAL(0, p.arg);
+  char name[32];
+  commandName(s, name, sizeof(name));
+  TEST_ASSERT_EQUAL_STRING("CONFIG INPUT SINGLE", name);
+}
+
 static void test_parse_errors() {
   TEST_ASSERT(parseCommand("").error == CmdError::Unknown);
   TEST_ASSERT(parseCommand("OPEN NOW").error == CmdError::Unknown);
@@ -82,6 +94,7 @@ static void test_parse_errors() {
   TEST_ASSERT(parseCommand("CONFIG AUTOCLOSE 301").error == CmdError::Range);
   TEST_ASSERT(parseCommand("CONFIG AUTOCLOSE -5").error == CmdError::Unknown);
   TEST_ASSERT(parseCommand("SIREN LOUD").error == CmdError::Unknown);
+  TEST_ASSERT(parseCommand("CONFIG INPUT DOUBLE").error == CmdError::Unknown);
 }
 
 // ---------- Auth ----------
@@ -348,8 +361,11 @@ static void test_state_json() {
   TEST_ASSERT(formatState(buf, sizeof(buf), v, false) > 0);
   TEST_ASSERT_EQUAL_STRING(
       "{\"gate\":\"open\",\"closed\":0,\"open\":1,\"siren\":0,\"relays\":[0,0,0,0],\"autoclose\":20,"
-      "\"autoclose_in\":14,\"close_failed\":0,\"uptime\":1234,\"seq\":57}",
+      "\"autoclose_in\":14,\"close_failed\":0,\"input\":\"separate\",\"uptime\":1234,\"seq\":57}",
       buf);
+  v.singleInput = true;
+  TEST_ASSERT(formatState(buf, sizeof(buf), v, true) > 0);
+  TEST_ASSERT_NOT_NULL(strstr(buf, "\"input\":\"single\""));
   TEST_ASSERT(formatState(buf, sizeof(buf), v, true) > 0);
   TEST_ASSERT_NULL(strstr(buf, "relays"));
   TEST_ASSERT_EQUAL(-1, formatState(buf, 20, v, false));
@@ -368,8 +384,9 @@ static void test_state_publisher() {
 // ---------- Dispatcher ----------
 
 struct FakeHooks : DispatchHooks {
-  int saved = -1, unpairs = 0, publishes = 0;
+  int saved = -1, unpairs = 0, publishes = 0, savedSingle = -1;
   void saveAutoClose(uint16_t s) override { saved = s; }
+  void saveSingleInput(bool on) override { savedSingle = on; }
   void unpairAll() override { unpairs++; }
   void publishStateNow() override { publishes++; }
   void writeInfo(char* out, size_t n) override { snprintf(out, n, "{\"fw\":\"t\"}"); }
@@ -456,6 +473,153 @@ static void test_dispatch_unpair_serial_only() {
   TEST_ASSERT_EQUAL(1, r.hooks.unpairs);
 }
 
+// ---------- Single-button gate input (DESIGN.md §4.6) ----------
+
+static StepRetry testStep() {
+  StepRetry s;
+  s.pulses = 3;
+  s.waitMs = 30000;
+  s.rounds = 2;
+  s.roundGapMs = 60000;
+  return s;
+}
+
+static void test_single_close_retries_by_rounds_then_fails() {
+  AutoClose a(30000, testStep());
+  a.setSingleInput(true);
+  a.setDelay(20, GateState::Open, 0);
+  a.onOpenCommand(GateState::Open, 0);
+  TEST_ASSERT(a.tick(20000));
+  a.onCloseIssued(GateState::Open, 20000);  // round 1, pulse 1
+  TEST_ASSERT(a.state() == AutoCloseState::Closing);
+  TEST_ASSERT_EQUAL(1, a.closeRound());
+  TEST_ASSERT_EQUAL(1, a.closePulses());
+  a.onGate(GateState::Between, 21000);  // moving: no effect while closing
+  a.onGate(GateState::Open, 25000);     // reversed: still the same round, no fresh countdown
+  TEST_ASSERT(a.state() == AutoCloseState::Closing);
+  TEST_ASSERT_FALSE(a.tick(49999));
+  TEST_ASSERT(a.tick(50000));  // 30 s later, not closed: pulse 2
+  TEST_ASSERT(a.tick(50001));  // still due until it's really issued (relay busy)
+  a.onCloseIssued(GateState::Open, 50001);
+  TEST_ASSERT_EQUAL(2, a.closePulses());
+  TEST_ASSERT(a.tick(80001));
+  a.onCloseIssued(GateState::Open, 80001);  // pulse 3
+  TEST_ASSERT_EQUAL(3, a.closePulses());
+  TEST_ASSERT_FALSE(a.tick(110001));  // round 1 failed: 60 s pause
+  TEST_ASSERT(a.state() == AutoCloseState::Closing);
+  TEST_ASSERT_FALSE(a.tick(170000));
+  TEST_ASSERT(a.tick(170001));  // round 2, pulse 1
+  a.onCloseIssued(GateState::Open, 170001);
+  TEST_ASSERT_EQUAL(2, a.closeRound());
+  TEST_ASSERT_EQUAL(1, a.closePulses());
+  TEST_ASSERT(a.tick(200001));
+  a.onCloseIssued(GateState::Open, 200001);
+  TEST_ASSERT(a.tick(230001));
+  a.onCloseIssued(GateState::Open, 230001);
+  TEST_ASSERT_FALSE(a.tick(260001));  // last round failed
+  TEST_ASSERT(a.state() == AutoCloseState::Failed);
+  TEST_ASSERT(a.closeFailed());
+  TEST_ASSERT_FALSE(a.tick(1000000));  // no more pulses
+  a.onGate(GateState::Closed, 1000000);
+  TEST_ASSERT(a.state() == AutoCloseState::Idle);
+  TEST_ASSERT_FALSE(a.closeFailed());
+}
+
+static void test_single_close_ends_when_closed() {
+  AutoClose a(30000, testStep());
+  a.setSingleInput(true);
+  a.setDelay(20, GateState::Open, 0);
+  a.onOpenCommand(GateState::Open, 0);
+  TEST_ASSERT(a.tick(20000));
+  a.onCloseIssued(GateState::Open, 20000);
+  a.onGate(GateState::Between, 21000);
+  a.onGate(GateState::Closed, 38000);
+  TEST_ASSERT(a.state() == AutoCloseState::Idle);
+  TEST_ASSERT_FALSE(a.tick(100000));
+}
+
+struct SingleRig : Rig {
+  SingleRig() { d.setSingleInput(true); }
+};
+
+static void test_single_open_pulses_d25_only_when_closed() {
+  SingleRig r;
+  TEST_ASSERT_FALSE(r.open.enabled());  // relay 1 never used
+  TEST_ASSERT(r.close.enabled());       // relay 3 opens, even with auto-close off
+  TEST_ASSERT_EQUAL_STRING("OK OPEN", r.run("OPEN", Source::Ble, GateState::Closed, 0));
+  TEST_ASSERT(r.close.active());
+  TEST_ASSERT_FALSE(r.open.active());
+  r.close.tick(600);
+  // Still seen closed 2 s later (motor starting): no second pulse, it would stop the gate.
+  TEST_ASSERT_EQUAL_STRING("OK OPEN (opening, no pulse)", r.run("OPEN", Source::Ble, GateState::Closed, 2000));
+  TEST_ASSERT_FALSE(r.close.active());
+  TEST_ASSERT_EQUAL_STRING("OK OPEN (moving or stopped, no pulse)",
+                           r.run("OPEN", Source::Ble, GateState::Between, 4000));
+  TEST_ASSERT_EQUAL_STRING("OK OPEN (already open, no pulse)", r.run("OPEN", Source::Ble, GateState::Open, 20000));
+  TEST_ASSERT_FALSE(r.close.active());
+  TEST_ASSERT_EQUAL_STRING("ERR gate fault", r.run("OPEN", Source::Ble, GateState::Fault, 21000));
+  // Closed and the guard is over (the gate never moved): pulse again.
+  TEST_ASSERT_EQUAL_STRING("OK OPEN", r.run("OPEN", Source::Ble, GateState::Closed, 30000));
+  TEST_ASSERT(r.close.active());
+}
+
+static void test_single_autoclose_full_cycle() {
+  SingleRig r;
+  r.run("CONFIG AUTOCLOSE 20", Source::Ble, GateState::Closed, 0);
+  TEST_ASSERT_EQUAL_STRING("OK OPEN", r.run("OPEN", Source::Ble, GateState::Closed, 0));
+  r.close.tick(600);
+  r.ac.onGate(GateState::Between, 1000);
+  r.ac.onGate(GateState::Open, 15000);
+  TEST_ASSERT(r.ac.state() == AutoCloseState::Counting);
+  // A plate read while open: no pulse, the countdown restarts.
+  r.run("OPEN", Source::Ble, GateState::Open, 25000);
+  TEST_ASSERT_EQUAL(20, r.ac.secondsLeft(25000));
+  TEST_ASSERT(r.ac.tick(45000));
+  TEST_ASSERT(r.d.fireAutoClose(GateState::Open, 45000));  // the close pulse, on D25
+  TEST_ASSERT(r.close.active());
+  r.close.tick(45600);
+  // While it closes, a plate read sends nothing (the gate is between the ends).
+  TEST_ASSERT_EQUAL_STRING("OK OPEN (moving or stopped, no pulse)",
+                           r.run("OPEN", Source::Ble, GateState::Between, 50000));
+  TEST_ASSERT_FALSE(r.close.active());
+  TEST_ASSERT_EQUAL_STRING("OK CLOSE (closing, no pulse)", r.run("CLOSE", Source::Ble, GateState::Between, 51000));
+  r.ac.onGate(GateState::Closed, 60000);
+  TEST_ASSERT(r.ac.state() == AutoCloseState::Idle);
+  // Closed again: the next car opens it.
+  TEST_ASSERT_EQUAL_STRING("OK OPEN", r.run("OPEN", Source::Ble, GateState::Closed, 61000));
+}
+
+static void test_single_never_close_pulse_on_closed_gate() {
+  SingleRig r;
+  r.run("CONFIG AUTOCLOSE 20", Source::Ble, GateState::Open, 0);
+  r.run("OPEN", Source::Ble, GateState::Open, 0);
+  TEST_ASSERT(r.ac.tick(20000));
+  // Closed by the remote in the very same pass: a pulse now would open it again.
+  TEST_ASSERT_FALSE(r.d.fireAutoClose(GateState::Closed, 20000));
+  TEST_ASSERT_FALSE(r.close.active());
+  TEST_ASSERT(r.ac.state() == AutoCloseState::Idle);
+  TEST_ASSERT_EQUAL_STRING("OK CLOSE (already closed, no pulse)", r.run("CLOSE", Source::Ble, GateState::Closed, 21000));
+  TEST_ASSERT_EQUAL_STRING("ERR gate moving", r.run("CLOSE", Source::Ble, GateState::Between, 22000));
+  TEST_ASSERT_FALSE(r.close.active());
+}
+
+static void test_single_config_input_switches_and_saves() {
+  Rig r;
+  TEST_ASSERT_EQUAL_STRING("OK CONFIG INPUT SINGLE", r.run("CONFIG INPUT SINGLE"));
+  TEST_ASSERT_EQUAL(1, r.hooks.savedSingle);
+  TEST_ASSERT(r.d.singleInput());
+  TEST_ASSERT(r.ac.singleInput());
+  TEST_ASSERT(r.close.enabled());
+  r.run("CONFIG AUTOCLOSE OFF");
+  TEST_ASSERT(r.close.enabled());  // still needed to open
+  TEST_ASSERT_EQUAL_STRING("OK CONFIG INPUT SEPARATE", r.run("CONFIG INPUT SEPARATE"));
+  TEST_ASSERT_EQUAL(0, r.hooks.savedSingle);
+  TEST_ASSERT(r.open.enabled());
+  TEST_ASSERT_FALSE(r.close.enabled());  // auto-close is off
+  TEST_ASSERT_EQUAL_STRING("OK OPEN", r.run("OPEN", Source::Ble, GateState::Closed, 0));
+  TEST_ASSERT(r.open.active());  // relay 1 again
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_sha256_abc);
@@ -463,6 +627,7 @@ int main(int, char**) {
   RUN_TEST(test_hmac_rfc4231_case2);
   RUN_TEST(test_parse_commands);
   RUN_TEST(test_parse_errors);
+  RUN_TEST(test_parse_config_input);
   RUN_TEST(test_auth_reference_vector);
   RUN_TEST(test_auth_rejects_replay_and_bad_mac);
   RUN_TEST(test_auth_new_nonce_invalidates_old_commands);
@@ -489,5 +654,11 @@ int main(int, char**) {
   RUN_TEST(test_dispatch_autoclose_off_disables_close_relay);
   RUN_TEST(test_dispatch_misc);
   RUN_TEST(test_dispatch_unpair_serial_only);
+  RUN_TEST(test_single_close_retries_by_rounds_then_fails);
+  RUN_TEST(test_single_close_ends_when_closed);
+  RUN_TEST(test_single_open_pulses_d25_only_when_closed);
+  RUN_TEST(test_single_autoclose_full_cycle);
+  RUN_TEST(test_single_never_close_pulse_on_closed_gate);
+  RUN_TEST(test_single_config_input_switches_and_saves);
   return UNITY_END();
 }

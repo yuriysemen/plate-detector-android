@@ -15,6 +15,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +55,8 @@ internal fun answerText(answer: String): String {
         "replay" -> "refused: old command (the controller restarted); reconnecting fixes it"
         "bad command" -> "refused: the controller didn't recognise the command"
         "serial only" -> "refused: that command works only over USB"
+        "gate moving" -> "refused: the gate is between its ends; a pulse could stop it"
+        "gate fault" -> "refused: both end switches are active; check the reed switches"
         else -> "refused"
     }
     return "$answer — $why"
@@ -167,6 +170,40 @@ fun GateControllerDialog(state: GateUiState, vm: GateViewModel, onDismiss: () ->
                     HorizontalDivider()
                 }
 
+                Text("Gate input", style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("One button input (open / stop / close)", Modifier.weight(1f))
+                    Switch(checked = link.singleInput, onCheckedChange = { vm.setSingleInput(it) })
+                }
+                Text(
+                    if (link.singleInput) {
+                        "Relay 3 (D25) goes to the gate's only input, where each pulse is the next step. " +
+                            "The controller pulses it only when that can't stop the gate: to open only " +
+                            "while the closed switch is on, then once to close, and again only if the " +
+                            "gate hasn't closed after 30 s (3 tries a round, 5 rounds, 1 min apart). " +
+                            "Relay 1 isn't used. Needs both end switches."
+                    } else {
+                        "Relay 1 (D26) goes to the gate's OPEN input, relay 3 (D25) to its CLOSE input."
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                HorizontalDivider()
+
+                Text("Alarm", style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Siren (alarm)", Modifier.weight(1f))
+                    Switch(checked = state.alarmEnabled, onCheckedChange = { vm.setAlarmEnabled(it) })
+                }
+                Text(
+                    if (state.alarmEnabled) {
+                        "Relay 2 (D27) switches the siren: the bell button on the panel, siren off from a monitor."
+                    } else {
+                        "Off: no siren button, the siren never sounds. Alerts still show on the panel."
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
+                HorizontalDivider()
+
                 Text("Gate closing", style = MaterialTheme.typography.titleSmall)
                 run {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -181,9 +218,8 @@ fun GateControllerDialog(state: GateUiState, vm: GateViewModel, onDismiss: () ->
                         Text(" s (${BleGateProtocol.AUTO_CLOSE_MIN_S}–${BleGateProtocol.AUTO_CLOSE_MAX_S})")
                     }
                     Text(
-                        "Counted from when the gate is fully open. Relay 3 goes to the gate's CLOSE " +
-                            "input, and its photocells must work. A gate that closes by itself " +
-                            "doesn't need relay 3: leave it unwired.",
+                        "Counted from when the gate is fully open. Relay 3 closes it (the gate's CLOSE " +
+                            "input, or its only input), and its photocells must work.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }

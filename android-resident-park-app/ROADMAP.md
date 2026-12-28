@@ -20,11 +20,14 @@
 - [x] **Gate logic** — open on an allowed plate; misread suppression (one-character variants of a car just let in); 2 equal reads before a rejection; "came in behind" and "let in by remote / control panel" recorded; held-open, controller-offline, did-not-close and not-opened alerts; siren
 - [x] **ESP32 gate controller over Bluetooth LE** — `gate/ble/`: pairing with PIN, HMAC-signed commands, state from two reed switches, reconnect (also right after Bluetooth off/on, measured 3–4 s); Gate controller dialog with scan + RSSI, shared secret (built-in development secret by default), close delay. Verified on the SM-A266B with an ESP32 DevKit V1 (2026-12-22)
 - [x] **Auto-close** — always on: the controller closes the gate N s after fully open, only for openings by the app; HOLD while a plate is still in view
-- [x] **"Every car allowed"** — gate menu switch (e.g. an exit camera): every plate opens the gate, and an unread plate too after 2 frames; "Every car allowed" shown on the panel, persisted
-- [x] **Call button removed** (2026-12-22) — the dialer button and "Call number…" are gone until there's a real need; see Backlog
+- [x] **"Every car allowed"** — switch at the top of the Access list (e.g. an exit camera): every plate opens the gate, and an unread plate too after 2 frames; "Every car allowed" shown on the panel, persisted
+- [x] **No calling** (2026-12-22, made permanent 2026-12-23) — the dialer button and "Call number…" are gone for good; if people need to reach someone, a phone number goes on a notice board or the gate box
 - [x] **Commands work right after a reinstall** — the signing counter follows the clock, so a restarted app never repeats a number the controller already saw (Android can keep the link, and so the controller's session, across an app restart)
 - [x] **Car in view keeps the gate open for the close delay** — the HOLD uses the user's setting, not a fixed 10 s
 - [x] **Dummy gate removed** — the app drives only the real controller (`SimulatedGate` remains for tests)
+- [x] **Alarm on/off** (REQ-049, 2026-12-28) — "Siren (alarm)" switch in Gate controller…: off hides the siren button, never sends `SIREN ON`, stops a sounding siren; alerts still shown; monitors hide "Siren off"; Monitoring… says "(open, close)". Default on. Checked on the SM-A266B except relay 2 itself
+- [x] **One main menu, top left** (REQ-050, 2026-12-28) — ☰ → Access list / Gate controller / Monitoring / Settings; the gate panel's ⋮ is gone; "Every car allowed" moved into the Access list
+- [x] **One-button gate input** (2026-12-26) — "One button input (open / stop / close)" switch in Gate controller… for gates with a single step-by-step input (AN-Motors ASG600), synced to the controller (fw 0.2.0)
 
 ### Camera
 - [x] Live camera preview (CameraX, back camera)
@@ -140,7 +143,8 @@
 ### Gate control (requirements: REQ-047)
 - [ ] **Bench test with relays and reed switches** wired to the board, then **installation** at the gate (REQ-047 §9, esp32-gate-driver/README.md)
 - [ ] **Real secret for the installed gate** — flash with a generated `secrets.h` and enter it in the app (the built-in development secret is public in the repo)
-- [ ] **Call to support / guard** (removed for now) and **alert SMS** (needs `CALL_PHONE` / `SEND_SMS`)
+- [ ] **Alert SMS** (needs `SEND_SMS`)
+- [ ] **Gate Monitor** — second app on another phone: live detection frames, continuous gate audio, listening on/off, push-to-talk, open / close the gate, siren off, local network only while a monitor is connected (REQ-048, draft)
 - [ ] **Keep the gate link alive in the background** (foreground service) — today the link exists only while the app is open
 - [ ] **REQ-047 open questions** — gate operator model and terminals, reed NO/NC and gap, siren 12 V or 24 V, relay 3.3 V triggering, Bluetooth range at the install spots
 

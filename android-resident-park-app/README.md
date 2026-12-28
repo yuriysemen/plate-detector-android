@@ -18,7 +18,7 @@ and plate-format resolver) and adds gate control on top.
 - **Opens the gate** for an allowed plate. A plate that isn't allowed is shown with a banner (open
   it by hand, or add it to the list). A one-character misread of a car just let in is ignored, and a
   rejection needs two equal reads.
-- **"Every car allowed"** switch (⋮ menu), e.g. for a camera at the exit: every car opens the gate,
+- **"Every car allowed"** switch (top of the Access list), e.g. for a camera at the exit: every car opens the gate,
   read or not. Shown on the panel while it's on.
 - **Recent plates card** (top right): the last 3 plates and what was done; the same plate isn't
   repeated within 2 minutes.
@@ -28,15 +28,19 @@ and plate-format resolver) and adds gate control on top.
 - **Auto-close:** the gate controller closes the gate N s after it's fully open (default 20 s),
   only for openings by the app; openings with the gate's own remote or control panel are left alone.
   A plate still in view keeps it open.
-- **Gate controller dialog** (⋮ → Gate controller…): find and pair the board (PIN), shared secret,
-  close delay, link status and the board's last answer.
+- **One menu, top left (☰):** Access list, Gate controller, Monitoring, Settings.
+- **Gate controller dialog** (☰ → Gate controller…): find and pair the board (PIN), shared secret,
+  close delay, one-button gate input, link status and the board's last answer, and a "Siren
+  (alarm)" on/off switch for gates without a siren: off hides the siren button here and on
+  monitors (REQ-049).
 
 ## What it deliberately does not do
 
 - No network: there's no `INTERNET` permission. The access list and log stay on the phone.
 - It never closes the gate on its own judgement beyond the auto-close delay, and never bypasses the
   gate operator's photocells: OPEN and CLOSE are pulses into the operator's own inputs.
-- No call to a guard or support (removed for now), no alert SMS yet.
+- No calling: the app never places a call. If someone needs to reach a guard or support, the phone
+  number goes on a notice board or the gate box. No alert SMS yet.
 
 ## How it works
 

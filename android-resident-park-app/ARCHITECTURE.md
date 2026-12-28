@@ -21,19 +21,21 @@ MainActivity
         ├── SettingsScreen              (confidence/scan-interval + Camera section; no model picker, no resolution picker)
         └── LiveDetectionUi             (camera + detection + overlay)
               ├── CameraPreviewWithAnalysis   (CameraX binding)
+              ├── MainMenuButton        (top left ☰, gate/MainMenu.kt; REQ-050)
+              │     ├── AccessListScreen      ("Every car allowed" switch on top + plates allowed, permanent or until a date)
+              │     ├── GateControllerDialog  (pick/pair the ESP32, shared secret, gate input, siren on/off, close delay)
+              │     ├── MonitoringScreen      (Gate Monitor phones, REQ-048)
+              │     └── Settings…             (→ SettingsScreen)
               ├── RecentPlatesBox       (top right: last 3 plates and what was done)
-              └── GatePanel             (bottom: gate state, Open, siren, alerts, log, ⋮ menu)
-                    ├── AccessListScreen      (plates allowed, permanent or until a date)
-                    ├── "Every car allowed"   (menu switch)
-                    └── GateControllerDialog  (pick/pair the ESP32, shared secret, close delay)
+              └── GatePanel             (bottom: gate state, Open, siren (if on), alerts, log)
 ```
 
 `LivePlateDetectionScreen` owns the routing state (`showSettings`, `stopDetectionRequested`). The app
 opens straight on the camera, including on first launch. There's no model choice
 ([REQ-043](../requirements/REQ-043-done-end-user-app-minimal-camera-overlay.md)). The model ships in
 the APK and can't be swapped at runtime, so the app always uses the first valid bundled model,
-taking the first by file name if a build ever contains several. Settings opens only from the menu
-button. Closing it with the top-left back arrow (or system Back) returns to the camera. `showSettings` and `stopDetectionRequested` are
+taking the first by file name if a build ever contains several. Settings opens only from the
+top-left menu (☰ → Settings…). Closing it with the top-left back arrow (or system Back) returns to the camera. `showSettings` and `stopDetectionRequested` are
 plain `remember`, not saved state: if Android kills the process while Settings is open, the
 restored app reopens on the camera, never on Settings by itself. Defaults that apply without ever
 visiting Settings: confidence 0.5, scan interval 1 s, plate auto exposure on, flashlight off.
@@ -285,7 +287,11 @@ camera frame → resolved plates → GateViewModel.onPlatesRecognized
 - **"Every car allowed"** (`GateController.everyCarAllowed`): any read plate is treated as on the
   list, and `onUnreadPlate` opens a closed/closing gate after 2 frames with an unread plate (at
   most every 5 s). All boxes are green; the panel shows "Every car allowed".
-- **Settings** (`gate_prefs`): `access_list` (JSON), `every_car_allowed`, `gate_address`, `gate_secret`
+- **Alarm on/off** (REQ-049, `GateController.setAlarmEnabled`): off refuses `setSiren(true)` (logged
+  "Siren not sounded … alarm is off"), stops a sounding siren when switched off, hides the panel's
+  siren button, and sends `"alarm": false` in the monitor status so monitors hide "Siren off".
+  Alerts are unaffected.
+- **Settings** (`gate_prefs`): `access_list` (JSON), `every_car_allowed`, `alarm_enabled` (default true), `gate_single_input`, `gate_address`, `gate_secret`
   (empty = the built-in development secret `BleGateProtocol.DEV_SECRET_HEX`, same as the
   firmware's `secrets_dev.h`), `gate_auto_close_s`.
 - **Box colours:** yellow = plate not read, green = on the access list, red = not allowed.

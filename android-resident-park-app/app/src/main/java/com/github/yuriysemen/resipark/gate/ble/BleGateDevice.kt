@@ -48,6 +48,8 @@ class BleGateDevice(
     private var motionSinceMs = startNowMs
     private var desiredAutoCloseS = 0
     private var configSentFor: Int? = null
+    private var desiredSingleInput = false
+    private var inputSentFor: Boolean? = null
     private var sirenWanted = false
     private var lastSirenSentMs = Long.MIN_VALUE / 2
     private var lastHoldMs = Long.MIN_VALUE / 2
@@ -90,7 +92,10 @@ class BleGateDevice(
 
     fun onLinkState(newState: LinkState) {
         linkState = newState
-        if (newState != LinkState.READY) configSentFor = null
+        if (newState != LinkState.READY) {
+            configSentFor = null
+            inputSentFor = null
+        }
     }
 
     /** The controller's `info` JSON, read after every connect: carries the boot nonce. */
@@ -117,6 +122,7 @@ class BleGateDevice(
         state = msg
         lastStateAtMs = nowMs
         syncAutoClose()
+        syncInput()
     }
 
     fun onResult(text: String) {
@@ -133,6 +139,7 @@ class BleGateDevice(
     override fun send(command: GateCommand) {
         when (command) {
             GateCommand.OPEN -> sendSigned("OPEN")
+            GateCommand.CLOSE -> sendSigned("CLOSE")
         }
     }
 
@@ -151,6 +158,12 @@ class BleGateDevice(
         desiredAutoCloseS = seconds
         configSentFor = null
         syncAutoClose()
+    }
+
+    override fun setSingleInput(on: Boolean) {
+        desiredSingleInput = on
+        inputSentFor = null
+        syncInput()
     }
 
     override fun tick(nowMs: Long) {
@@ -172,6 +185,20 @@ class BleGateDevice(
         if (!online || s.autoCloseS == desiredAutoCloseS || configSentFor == desiredAutoCloseS) return
         val cmd = if (desiredAutoCloseS == 0) "CONFIG AUTOCLOSE OFF" else "CONFIG AUTOCLOSE $desiredAutoCloseS"
         if (sendSigned(cmd)) configSentFor = desiredAutoCloseS
+    }
+
+    /**
+     * Tells the controller the gate input mode when it reports a different one. Firmware older than
+     * 0.2.0 reports none: it's then only told when single input is wanted (it answers "ERR bad
+     * command", which shows in the log), so a separate-input setup keeps working quietly.
+     */
+    private fun syncInput() {
+        val s = state ?: return
+        val current = s.singleInput ?: false
+        if (!online || current == desiredSingleInput || inputSentFor == desiredSingleInput) return
+        if (sendSigned(if (desiredSingleInput) "CONFIG INPUT SINGLE" else "CONFIG INPUT SEPARATE")) {
+            inputSentFor = desiredSingleInput
+        }
     }
 
     private fun sendSigned(command: String): Boolean {

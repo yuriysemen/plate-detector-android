@@ -246,7 +246,7 @@ Anyone near the gate can run a BLE scanner app, so commands must be protected:
   - `position`: 0 for closed, 1 for open, 0.5 for between (for the panel picture only).
 - **The dummy gate is removed** (2026-12-22, at the user's request): the app only drives the real gate
   controller. Until one is set up, the panel says "Gate controller not set up".
-- **Gate controller screen** (⋮ → Gate controller…), with pairing:
+- **Gate controller screen** (☰ → Gate controller…, REQ-050), with pairing:
   scan by service UUID, enter the passkey (system dialog) and the shared secret (empty = the
   built-in development secret, same as the firmware's `secrets_dev.h`), show the signal strength
   (RSSI) to help pick the mounting place, the close delay, and the board's last answer in plain
@@ -255,7 +255,9 @@ Anyone near the gate can run a BLE scanner app, so commands must be protected:
   offline" alert on the panel (and the alert SMS, once that exists). Automatic reconnect. An Open
   (button or plate) while offline raises "Not opened" instead of failing silently; the board's
   refusals (`ERR …`) go to the event log.
-- **Siren:** the panel's alarm button and alert logic drive `SIREN ON/OFF`.
+- **Siren:** the panel's alarm button and alert logic drive `SIREN ON/OFF`, only while the
+  **Alarm** setting is on (REQ-049). With it off ResiPark never sends `SIREN ON` and hides the
+  siren button; relay 2 may stay unwired.
 - **Close delay** (Gate controller dialog): 5–300 s, default 20. Changing it sends
   `CONFIG AUTOCLOSE n`; the app compares with the value the ESP32 reports in `state` and re-sends
   on a mismatch, so phone and board can't disagree silently.
@@ -263,13 +265,13 @@ Anyone near the gate can run a BLE scanner app, so commands must be protected:
 - **Hold while a car is in view:** while the camera sees a plate during a countdown, the app sends
   `HOLD <close delay>` at most every 3 s (the countdown restarts from the setting, never longer), so the gate doesn't close while a car is still in front of it.
 - **Close failed:** `close_failed` → an alert "Gate did not close", siren according to the alert
-  settings.
+  settings (never while the Alarm setting is off, REQ-049).
 
 - **Permissions:** `BLUETOOTH_SCAN` (with `neverForLocation`) and `BLUETOOTH_CONNECT` on
   Android 12+; `BLUETOOTH`, `BLUETOOTH_ADMIN`, `ACCESS_FINE_LOCATION` for scanning on older Android.
   **Still no `INTERNET` permission.**
 - `GateController`, the access list, plate decisions and the recent-plates card work as before.
-  Added since: an **"Every car allowed"** menu switch (e.g. an exit camera) that opens for every
+  Added since: an **"Every car allowed"** switch (top of the Access list since REQ-050) (e.g. an exit camera) that opens for every
   plate, read or not; and no Call button (removed 2026-12-22).
 - **Bluetooth switched off/on:** the link drops at once ("Bluetooth is off") and reconnects about
   0.5 s after Bluetooth is back (measured: back in 3–4 s).

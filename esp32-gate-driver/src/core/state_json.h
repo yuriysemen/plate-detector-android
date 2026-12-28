@@ -13,6 +13,7 @@ struct StateView {
   uint16_t autoclose = 0;
   int32_t autocloseIn = -1;
   bool closeFailed = false;
+  bool singleInput = false;  // "input":"single" / "separate"
   uint32_t uptimeS = 0;
   uint32_t seq = 0;
 };
@@ -29,6 +30,7 @@ struct InfoView {
   uint32_t sirenMaxS = 0;
   const char* reed = "NO";
   uint16_t autoclose = 0;
+  bool singleInput = false;
   uint32_t bootCount = 0;
 };
 

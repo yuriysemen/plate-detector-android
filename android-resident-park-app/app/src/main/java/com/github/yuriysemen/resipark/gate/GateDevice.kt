@@ -1,12 +1,12 @@
 package com.github.yuriysemen.resipark.gate
 
 /**
- * The one input of the gate operator that the app "presses" through a relay. There's no STOP: the
- * operator stops its own motor. Closing is either the operator's own auto-close, or, in the
- * "App closes the gate" mode, done by the gate controller itself ([GateDevice.setAppAutoClose]),
- * so the app never sends a close.
+ * The inputs of the gate operator that the app "presses" through a relay. There's no STOP: the
+ * operator stops its own motor. Closing is normally done by the gate controller itself after the
+ * close delay ([GateDevice.setAppAutoClose]); [CLOSE] is only sent when a Gate Monitor asks to close
+ * early (REQ-048 §6a).
  */
-enum class GateCommand { OPEN }
+enum class GateCommand { OPEN, CLOSE }
 
 /** What the motor is doing right now. */
 enum class GateMotion { IDLE, OPENING, CLOSING }
@@ -51,4 +51,11 @@ interface GateDevice {
 
     /** "Gate closing" setting: 0 = the gate closes by itself, else the app closes it after [seconds]. */
     fun setAppAutoClose(seconds: Int) {}
+
+    /**
+     * Gate input mode (esp32-gate-driver DESIGN.md §4.6): true = the gate has one step-by-step input
+     * (open / stop / close / stop) on relay 3, and the controller pulses it only when that can't stop
+     * the gate; false = separate OPEN (relay 1) and CLOSE (relay 3) inputs.
+     */
+    fun setSingleInput(on: Boolean) {}
 }
