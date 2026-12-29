@@ -297,6 +297,8 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
             name = name.trim().ifEmpty { "Monitor" },
             secretHex = MonitorProtocol.toHex(MonitorProtocol.randomBytes(MonitorProtocol.SECRET_LEN)),
             mayControl = true,
+            mayListen = true,
+            mayTalk = true,
         )
         updateMonitorConfig { it.copy(monitors = it.monitors + m) }
         act { controller.logInfo("Monitor paired: ${m.name}") }
@@ -310,6 +312,14 @@ class GateViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMonitorMayControl(idHex: String, may: Boolean) = updateMonitorConfig { c ->
         c.copy(monitors = c.monitors.map { if (it.idHex == idHex) it.copy(mayControl = may) else it })
+    }
+
+    fun setMonitorMayListen(idHex: String, may: Boolean) = updateMonitorConfig { c ->
+        c.copy(monitors = c.monitors.map { if (it.idHex == idHex) it.copy(mayListen = may) else it })
+    }
+
+    fun setMonitorMayTalk(idHex: String, may: Boolean) = updateMonitorConfig { c ->
+        c.copy(monitors = c.monitors.map { if (it.idHex == idHex) it.copy(mayTalk = may) else it })
     }
 
     override fun onCleared() {

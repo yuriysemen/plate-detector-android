@@ -351,6 +351,10 @@ fun LivePlateDetectionScreen() {
     // pick: always use the bundled one (first by file name, should a build ever contain several).
     val model = models.first()
 
+    // Camera screen: no status bar; Settings: status bar back (see MainActivity.applySystemBars).
+    val activity = context as? MainActivity
+    LaunchedEffect(showSettings) { activity?.setCameraScreen(!showSettings) }
+
     if (showSettings) {
         SettingsScreen(
             onClose = {
@@ -878,24 +882,20 @@ private fun LiveDetectionUi(
                 }
             }
 
-            // Latest recognised plates and what was done with them, under the top bar on the right.
-            RecentPlatesBox(
-                recent = gateState.gate.recentPlates,
+            // Gate control panel under the top bar, then the latest recognised plates on the right.
+            // Both sit at the top, so the lower part of the picture, where the plate of a car at
+            // the gate usually is, stays clear.
+            Column(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End).asPaddingValues())
-                    .padding(top = TOP_BAR_HEIGHT, end = 8.dp)
-            )
-
-            // Demo gate control panel over the bottom of the picture.
-            GatePanel(
-                state = gateState,
-                vm = gateVm,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal).asPaddingValues())
-                    .padding(8.dp)
-            )
+                    .align(Alignment.TopCenter)
+                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).asPaddingValues())
+                    .padding(top = TOP_BAR_HEIGHT, start = 8.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                GatePanel(state = gateState, vm = gateVm)
+                RecentPlatesBox(recent = gateState.gate.recentPlates)
+            }
         }
     }
 }

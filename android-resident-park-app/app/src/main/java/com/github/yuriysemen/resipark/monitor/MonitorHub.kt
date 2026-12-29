@@ -98,15 +98,21 @@ class MonitorHub(private val context: Context, private val bridge: Bridge) {
         if (c.active && old != null && old.gateName != c.gateName) {
             unregisterNsd(); registerNsd(c)
         }
-        // Monitors removed or moved off the allow list are disconnected straight away.
+        // Monitors removed or moved off the allow list are disconnected straight away; a monitor
+        // whose Listen or Talk back was switched off stops that at once.
         sessions.forEach { s ->
             val m = c.monitors.firstOrNull { it.idHex == s.monitorId }
             when {
                 m == null -> s.close("monitor removed")
                 !IpAllowList.matches(c.allowList, s.ip) -> s.close("address no longer allowed")
-                else -> s.name = m.name
+                else -> {
+                    s.name = m.name
+                    if (!m.mayListen) s.listening = false
+                    if (!m.mayTalk) stopTalk(s)
+                }
             }
         }
+        updateMic()
         lastStatus?.let { publishStatus(it) }
         updateUi()
     }
@@ -131,6 +137,8 @@ class MonitorHub(private val context: Context, private val bridge: Bridge) {
             val json = JSONObject(base.toString())
                 .put("gateName", c.gateName)
                 .put("mayControl", m?.mayControl == true)
+                .put("mayListen", m?.mayListen == true)
+                .put("mayTalk", m?.mayTalk == true)
                 .put("video", videoLive)
                 .put("audio", if (micPermitted()) "ok" else "no_permission")
                 .put("talkBusy", talker != null && talker !== s)
@@ -281,7 +289,7 @@ class MonitorHub(private val context: Context, private val bridge: Bridge) {
     private fun onRecord(s: Session, type: Int, payload: ByteArray) {
         when (type) {
             MonitorProtocol.C_LISTEN -> {
-                s.listening = payload.firstOrNull() == 1.toByte()
+                s.listening = payload.firstOrNull() == 1.toByte() && monitorOf(s)?.mayListen == true
                 main.post { updateMic() }
             }
             MonitorProtocol.C_VIDEO -> s.video = payload.firstOrNull() == 1.toByte()
@@ -315,8 +323,14 @@ class MonitorHub(private val context: Context, private val bridge: Bridge) {
 
     // ---- Talk-back (main thread) ----
 
+    private fun monitorOf(s: Session): PairedMonitor? = config?.monitors?.firstOrNull { it.idHex == s.monitorId }
+
     private fun startTalk(s: Session) {
         if (s !in sessions) return
+        if (monitorOf(s)?.mayTalk != true) {
+            s.queueResult("Talking back is off for this monitor")
+            return
+        }
         val current = talker
         if (current != null && current !== s) {
             s.queueResult("Busy: ${current.name} is talking")

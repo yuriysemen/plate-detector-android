@@ -13,6 +13,10 @@ data class PairedMonitor(
     val secretHex: String,
     /** "May control the gate": open, close, siren off (§6a; siren off only while the alarm is on, REQ-049). */
     val mayControl: Boolean,
+    /** "Listen": may hear the gate microphone. On by default; per monitor. */
+    val mayListen: Boolean = true,
+    /** "Talk back": may speak through the gate phone's speaker. On by default; per monitor. */
+    val mayTalk: Boolean = true,
 )
 
 data class MonitorConfig(
@@ -46,7 +50,13 @@ class MonitorSettings(context: Context) {
             val a = JSONArray(prefs.getString(KEY_MONITORS, "[]"))
             (0 until a.length()).map {
                 val o = a.getJSONObject(it)
-                PairedMonitor(o.getString("id"), o.getString("name"), o.getString("secret"), o.optBoolean("control", true))
+                PairedMonitor(
+                    o.getString("id"), o.getString("name"), o.getString("secret"),
+                    mayControl = o.optBoolean("control", true),
+                    // "audio": the one switch an earlier test build had for both.
+                    mayListen = o.optBoolean("listen", o.optBoolean("audio", true)),
+                    mayTalk = o.optBoolean("talk", o.optBoolean("audio", true)),
+                )
             }
         }.getOrDefault(emptyList())
         return MonitorConfig(
@@ -65,7 +75,7 @@ class MonitorSettings(context: Context) {
             putString(KEY_ALLOW, JSONArray(c.allowList).toString())
             putString(KEY_MONITORS, JSONArray().apply {
                 c.monitors.forEach {
-                    put(JSONObject().put("id", it.idHex).put("name", it.name).put("secret", it.secretHex).put("control", it.mayControl))
+                    put(JSONObject().put("id", it.idHex).put("name", it.name).put("secret", it.secretHex).put("control", it.mayControl).put("listen", it.mayListen).put("talk", it.mayTalk))
                 }
             }.toString())
             putString(KEY_GATE_ID, c.gateIdHex)

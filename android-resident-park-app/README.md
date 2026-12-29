@@ -20,9 +20,10 @@ and plate-format resolver) and adds gate control on top.
   rejection needs two equal reads.
 - **"Every car allowed"** switch (top of the Access list), e.g. for a camera at the exit: every car opens the gate,
   read or not. Shown on the panel while it's on.
-- **Recent plates card** (top right): the last 3 plates and what was done; the same plate isn't
+- **Recent plates card** (right, under the gate panel): the last 3 plates and what was done; the same plate isn't
   repeated within 2 minutes.
-- **Gate panel:** gate state from two reed switches (closed / opening / open / closing / stopped),
+- **Gate panel** (top, under the menu bar, so the plate at the bottom of the picture stays clear):
+  gate state from two reed switches (closed / opening / open / closing / stopped),
   Open button, siren, alerts (held open, gate controller offline, gate did not close, not opened)
   and an event log.
 - **Auto-close:** the gate controller closes the gate N s after it's fully open (default 20 s),

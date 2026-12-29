@@ -26,8 +26,8 @@ MainActivity
               │     ├── GateControllerDialog  (pick/pair the ESP32, shared secret, gate input, siren on/off, close delay)
               │     ├── MonitoringScreen      (Gate Monitor phones, REQ-048)
               │     └── Settings…             (→ SettingsScreen)
-              ├── RecentPlatesBox       (top right: last 3 plates and what was done)
-              └── GatePanel             (bottom: gate state, Open, siren (if on), alerts, log)
+              ├── GatePanel             (top, under the top bar: gate state, Open, siren (if on), alerts, log)
+              └── RecentPlatesBox       (right, under the gate panel: last 3 plates and what was done)
 ```
 
 `LivePlateDetectionScreen` owns the routing state (`showSettings`, `stopDetectionRequested`). The app
@@ -119,7 +119,9 @@ The overlay `Canvas` (sibling of the camera view in a `Box`) handles:
   detector still sees the whole frame, so a plate in a cropped-off strip is counted and beeps but
   its box falls off screen.
 - `MainActivity` hides the system navigation bar (`WindowInsetsControllerCompat`,
-  `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`; re-hidden in `onWindowFocusChanged`). The status bar stays.
+  `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`; re-hidden in `onWindowFocusChanged`). On the camera
+  screen the status bar is hidden too (`MainActivity.setCameraScreen()`, driven by `showSettings`);
+  Settings shows it, and full-screen dialogs (access list, monitoring) show it as their own windows.
 - Pinch-to-zoom via `detectTransformGestures` → `camera.cameraControl.setZoomRatio()`; double-tap (`detectTapGestures(onDoubleTap)`) resets to 1×
 - Tap-to-focus via `detectTapGestures` → `FocusMeteringAction` + animated focus ring. `isInsideDisplayedFrame()`
   (same fill-centre mapping) guards against taps off the picture; with the full-screen picture every

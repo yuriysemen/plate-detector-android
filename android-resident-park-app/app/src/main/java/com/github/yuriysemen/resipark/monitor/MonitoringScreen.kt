@@ -59,7 +59,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 /**
  * ⋮ → Monitoring… (REQ-048 §7): the on/off switch (off by default; needs an allowed address), the
  * allowed IP addresses, this phone's addresses, pairing a monitor by QR code, the paired monitors
- * with their "May control the gate" switch, and the talk-back volume.
+ * with their "May control the gate", "Listen" and "Talk back" switches, and the talk-back volume.
  */
 @Composable
 fun MonitoringScreen(vm: GateViewModel, onClose: () -> Unit) {
@@ -193,16 +193,37 @@ fun MonitoringScreen(vm: GateViewModel, onClose: () -> Unit) {
             Text("Paired monitors", fontWeight = FontWeight.Bold)
             if (config.monitors.isEmpty()) Text("None yet.", style = MaterialTheme.typography.bodySmall)
             config.monitors.forEach { m ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(m.name + if (m.name in hub.connected) "  · connected" else "")
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.name + if (m.name in hub.connected) "  · connected" else "", Modifier.weight(1f))
+                        IconButton(onClick = { vm.removeMonitor(m.idHex) }) { Icon(Icons.Default.Delete, "Remove ${m.name}") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (alarmEnabled) "May control the gate (open, close, siren off)"
                             else "May control the gate (open, close)",
-                            style = MaterialTheme.typography.bodySmall)
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = m.mayControl, onCheckedChange = { vm.setMonitorMayControl(m.idHex, it) })
                     }
-                    Switch(checked = m.mayControl, onCheckedChange = { vm.setMonitorMayControl(m.idHex, it) })
-                    IconButton(onClick = { vm.removeMonitor(m.idHex) }) { Icon(Icons.Default.Delete, "Remove ${m.name}") }
+                    // Off: the monitor hides that button, and the gate refuses it.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Listen (hear the gate microphone)",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = m.mayListen, onCheckedChange = { vm.setMonitorMayListen(m.idHex, it) })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Talk back (speak at the gate)",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(checked = m.mayTalk, onCheckedChange = { vm.setMonitorMayTalk(m.idHex, it) })
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

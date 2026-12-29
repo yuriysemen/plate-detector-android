@@ -197,7 +197,7 @@ not be open to anyone on the Wi-Fi.
 
 ### 4a. Listening at any time, with an on/off button
 
-- **Listen on/off** button on the monitor, always visible. It **starts off** (decided
+- **Listen on/off** button on the monitor, visible while this monitor may listen (§6a). It **starts off** (decided
   2026-12-23): listening is off every time the monitor app starts or connects to a gate, until the
   user turns it on. So the gate's microphone stays unused until someone actually wants to listen.
 - **On**: the gate audio plays continuously, **also with the monitor's screen off or the monitor
@@ -273,6 +273,12 @@ ResiPark keeps working exactly the same whether or not a monitor is connected.
 - **Per-monitor switch** in ResiPark's Monitoring screen: "May control the gate" (open, close,
   siren off; default **on** for a newly paired monitor; can be turned off for a watch-only phone).
   A monitor without it doesn't show those buttons.
+- **Per-monitor "Listen" and "Talk back" switches** (added 2026-12-29), next to it, both default
+  **on**. The status tells each monitor `"mayListen"` / `"mayTalk"`; a monitor hides Listen or Hold
+  to talk when its switch is off, and treats a missing field (older gate) as allowed. ResiPark
+  refuses a listen or talk from a monitor that may not ("Talking back is off for this monitor"),
+  and switching one off while in use stops that monitor's listening or talk at once. With Listen
+  off, talking doesn't turn listening on (§5).
 - **Siren off** button, shown while the siren is on (from the gate status), and never while the
   gate's Alarm setting is off (status field `"alarm": false`, REQ-049). It sends a command
   through ResiPark, which sends the signed `SIREN OFF` to the board (REQ-047 §7) and acknowledges
@@ -310,7 +316,9 @@ ResiPark keeps working exactly the same whether or not a monitor is connected.
 - Package `com.github.yuriysemen.resipark.monitor` (name to confirm), minSdk 24, Compose, same
   look as ResiPark.
 - **Screens**: gate list (found by NSD + paired) → pair (scan QR) → live view: video with overlay,
-  gate status bar, recent plates, alerts, **Listen on/off** (§4a), push-to-talk button.
+  gate status bar, recent plates, alerts, **Listen on/off** (§4a), push-to-talk button. All the
+  buttons and the status sit at the top of the live view (2026-12-29), so the lower part of the
+  picture, where the plate usually is, stays clear.
 - Keeps the screen on while the live view is open; listening goes on with the screen off (§4a). Reconnects by itself (retry every 2 s, then backing off to
   10 s) and says so on screen.
 - Permissions: `INTERNET`, `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,

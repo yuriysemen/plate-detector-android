@@ -49,7 +49,7 @@ internal fun decisionColor(d: PlateDecision): Color = when (d) {
 }
 
 /**
- * Small card for the camera screen's top-right corner: the latest recognised plates (newest first)
+ * Small card for the camera screen, on the right under the gate panel: the latest recognised plates (newest first)
  * with what was done: auto-accepted, rejected, accepted by hand, or came in behind another car
  * through the open gate. Hidden until the first plate.
  */

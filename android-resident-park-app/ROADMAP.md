@@ -16,7 +16,7 @@
 
 ### Gate control (ResiPark; requirements: REQ-047)
 - [x] **Access list** — add/edit/remove plates, optional end date (temporary workers, renters), "Remove expired"; plate box colours yellow (not read) / green (allowed) / red (not allowed)
-- [x] **Recent plates card** — top right, last 3 plates with the decision; the same plate isn't repeated within 2 minutes
+- [x] **Recent plates card** — on the right under the gate panel, last 3 plates with the decision; the same plate isn't repeated within 2 minutes
 - [x] **Gate logic** — open on an allowed plate; misread suppression (one-character variants of a car just let in); 2 equal reads before a rejection; "came in behind" and "let in by remote / control panel" recorded; held-open, controller-offline, did-not-close and not-opened alerts; siren
 - [x] **ESP32 gate controller over Bluetooth LE** — `gate/ble/`: pairing with PIN, HMAC-signed commands, state from two reed switches, reconnect (also right after Bluetooth off/on, measured 3–4 s); Gate controller dialog with scan + RSSI, shared secret (built-in development secret by default), close delay. Verified on the SM-A266B with an ESP32 DevKit V1 (2026-12-22)
 - [x] **Auto-close** — always on: the controller closes the gate N s after fully open, only for openings by the app; HOLD while a plate is still in view
@@ -27,6 +27,9 @@
 - [x] **Dummy gate removed** — the app drives only the real controller (`SimulatedGate` remains for tests)
 - [x] **Alarm on/off** (REQ-049, 2026-12-28) — "Siren (alarm)" switch in Gate controller…: off hides the siren button, never sends `SIREN ON`, stops a sounding siren; alerts still shown; monitors hide "Siren off"; Monitoring… says "(open, close)". Default on. Checked on the SM-A266B except relay 2 itself
 - [x] **One main menu, top left** (REQ-050, 2026-12-28) — ☰ → Access list / Gate controller / Monitoring / Settings; the gate panel's ⋮ is gone; "Every car allowed" moved into the Access list
+- [x] **Gate panel at the top** (2026-12-29) — the gate panel sits under the top bar and the recent plates card under it, so the lower part of the picture, where a car's plate usually is, stays clear
+- [x] **Listen and Talk back per monitor** (2026-12-29) — two switches per paired monitor in Monitoring…, both on by default: off hides Listen / Hold to talk on that monitor and the gate refuses it; switching off mid-use stops it at once
+- [x] **Approved tick on the app icon** (2026-12-29) — green tick badge on the plate, from `play_assets/source/icon4.py`
 - [x] **One-button gate input** (2026-12-26) — "One button input (open / stop / close)" switch in Gate controller… for gates with a single step-by-step input (AN-Motors ASG600), synced to the controller (fw 0.2.0)
 
 ### Camera
@@ -41,6 +44,7 @@
 - [x] **16:9 preview + analysis** — both use the same 16:9 aspect strategy, so the picture fills most of a tall screen (4:3 left big black bars) and the analysed frame still equals what's shown
 - [x] **Full-screen picture** (2026-12-14) — the preview fills the whole screen edge to edge (`FILL_CENTER`, under the status bar, centre-cropped); the menu, status text and red dot are drawn over it on a dark gradient. Replaces "picture centred below the top bar". Verified on the SM-A266B
 - [x] **Navigation bar hidden** — immersive mode in `MainActivity`; swipe up from the bottom edge shows it briefly
+- [x] **Status bar hidden on the camera screen** (2026-12-29) — swipe down from the top edge shows it briefly; Settings and full-screen dialogs show it. Checked on the SM-A266B
 - [x] Scan interval control — RadioButton list in Settings; options: 5 s / 2 s / 1 s / ½ s / No delay (default 1 s); throttle applied per-frame via `rememberUpdatedState`; takes effect immediately without camera rebind
 
 ### Detection

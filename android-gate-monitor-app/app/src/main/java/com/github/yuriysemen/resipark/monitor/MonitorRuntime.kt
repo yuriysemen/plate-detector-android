@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,10 +61,26 @@ object MonitorRuntime {
         if (_gateId.value == gateIdHex && _connection.value != null) return
         disconnect()
         _gateId.value = gateIdHex
-        _connection.value = GateConnection(gateIdHex, store, player)
+        val c = GateConnection(gateIdHex, store, player)
+        _connection.value = c
+        // The gate can switch Listen off for this monitor (per monitor, in ResiPark): then
+        // listening stops at once, even with the live view closed.
+        audioWatch = scope.launch {
+            c.status.collect { st -> if (!listenAllowed(st)) stopListening() else applyListening() }
+        }
     }
 
+    private var audioWatch: Job? = null
+
+    /** "mayListen" from the gate status; missing (an older gate) means allowed. */
+    fun listenAllowed(status: org.json.JSONObject?): Boolean = status?.optBoolean("mayListen", true) != false
+
+    /** "mayTalk" from the gate status; missing (an older gate) means allowed. */
+    fun talkAllowed(status: org.json.JSONObject?): Boolean = status?.optBoolean("mayTalk", true) != false
+
     fun disconnect() {
+        audioWatch?.cancel()
+        audioWatch = null
         _listen.value = ListenState()
         applyListening()
         _connection.value?.stop()
@@ -93,7 +110,10 @@ object MonitorRuntime {
 
     /** Tells the gate, starts/stops playback, and keeps the foreground service in step. */
     private fun applyListening() {
-        val on = _listen.value.listening(SystemClock.elapsedRealtime()) && _connection.value != null
+        val conn = _connection.value
+        // Talking normally turns listening on too (to hear the answer); not if the gate forbids it.
+        val on = _listen.value.listening(SystemClock.elapsedRealtime()) && conn != null &&
+            listenAllowed(conn.status.value)
         if (on == appliedListening) return
         appliedListening = on
         _connection.value?.setListening(on)

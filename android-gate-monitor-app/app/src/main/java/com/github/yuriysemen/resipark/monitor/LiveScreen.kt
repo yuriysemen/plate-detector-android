@@ -77,8 +77,8 @@ private val BLUE = Color(0xFF42A5F5)
 
 /**
  * The live view of one gate (REQ-048 §3–§6a): the detection frame fills the whole screen
- * (double-tap: whole frame / fill), with the gate status on top and the buttons at the bottom
- * drawn over it on dark gradients.
+ * (double-tap: whole frame / fill). The buttons and the gate status are all at the top, on a dark
+ * gradient, so the lower part of the picture, where the plate usually is, stays clear.
  */
 @Composable
 fun LiveScreen(onBack: () -> Unit) {
@@ -114,6 +114,17 @@ fun LiveScreen(onBack: () -> Unit) {
     val gateName = s?.optString("gateName")?.takeIf { it.isNotEmpty() } ?: MonitorRuntime.gateName()
     val connected = link.phase == LinkPhase.CONNECTED
     val mayControl = connected && s?.optBoolean("mayControl") == true
+    // The gate's "Listen" and "Talk back" settings for this monitor: off hides that button.
+    val mayListen = MonitorRuntime.listenAllowed(s)
+    val mayTalk = MonitorRuntime.talkAllowed(s)
+    // Talk back switched off while Hold to talk is held: the button leaves the screen mid-press,
+    // so end the talk here (its gesture is cancelled and won't).
+    LaunchedEffect(mayTalk) {
+        if (!mayTalk && talking) {
+            MonitorRuntime.onTalkReleased()
+            talking = false
+        }
+    }
     val live = connected && s?.optBoolean("video") == true
 
     Box(
@@ -124,14 +135,17 @@ fun LiveScreen(onBack: () -> Unit) {
     ) {
         VideoView(frame, live, fill, Modifier.fillMaxSize())
 
-        // ---- Top: name, link, gate status, alerts, recent plates ----
+        // ---- Top: name, link, buttons, answers, then gate status, alerts, recent plates ----
+        // Everything sits at the top, so the lower part of the picture, where the plate of a car
+        // at the gate usually is, stays clear.
         Column(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.6f), Color.Transparent)))
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(start = 4.dp, end = 12.dp, bottom = 24.dp)
+                .padding(start = 4.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
@@ -148,7 +162,124 @@ fun LiveScreen(onBack: () -> Unit) {
                     )
                 }
             }
-            s?.let { GateStatusOverlay(it, Modifier.padding(start = 8.dp)) }
+
+            Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // "alarm" false: the gate has its siren switched off (REQ-049). Missing (older gate) = on.
+                if (mayControl && s?.optBoolean("alarm", true) == true && s.optBoolean("siren")) {
+                    Button(
+                        onClick = { c.sirenOff() },
+                        colors = ButtonDefaults.buttonColors(containerColor = RED, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Siren off", fontWeight = FontWeight.Bold) }
+                }
+
+                // Row 1: Listen | Hold to talk, each only if the gate allows it for this monitor
+                if (mayListen || mayTalk) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (mayListen) {
+                        val on = listen.listening(now)
+                        val left = listen.secondsLeft(now)
+                        Button(
+                            onClick = { MonitorRuntime.onListenButton() },
+                            enabled = connected,
+                            colors = if (on) ButtonDefaults.buttonColors(containerColor = GREEN, contentColor = Color.Black)
+                            else ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Icon(if (on) Icons.Default.Hearing else Icons.Default.HearingDisabled, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                when {
+                                    left != null -> "Listening · $left s"
+                                    on -> "Listening"
+                                    else -> "Listen: off"
+                                }
+                            )
+                        }
+                        if (left != null) {
+                            TextButton(onClick = { MonitorRuntime.stopListening() }) { Text("Stop", color = Color.White) }
+                        }
+                    }
+
+                    if (mayTalk) {
+                        val busy = s?.optBoolean("talkBusy") == true
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .background(
+                                    when {
+                                        talking -> RED
+                                        !connected || busy -> Color(0xFF424242).copy(alpha = 0.8f)
+                                        else -> BLUE
+                                    },
+                                    RoundedCornerShape(24.dp)
+                                )
+                                .pointerInput(connected, busy) {
+                                    awaitEachGesture {
+                                        awaitFirstDown()
+                                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                                            PackageManager.PERMISSION_GRANTED
+                                        if (!granted) {
+                                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            waitForUpOrCancellation()
+                                            return@awaitEachGesture
+                                        }
+                                        if (!connected || busy) {
+                                            waitForUpOrCancellation(); return@awaitEachGesture
+                                        }
+                                        talking = MonitorRuntime.onTalkPressed()
+                                        waitForUpOrCancellation()
+                                        MonitorRuntime.onTalkReleased()
+                                        talking = false
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Mic, null, tint = Color.White)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    when {
+                                        talking -> "Speaking…"
+                                        busy -> "Busy"
+                                        else -> "Hold to talk"
+                                    },
+                                    color = Color.White, fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Row 2: Open gate | Close now
+                if (mayControl) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { c.open() },
+                            colors = ButtonDefaults.buttonColors(containerColor = GREEN, contentColor = Color.Black),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Open gate", fontWeight = FontWeight.Bold) }
+                        Button(
+                            onClick = { c.close() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) { Text("Close now") }
+                    }
+                } else if (connected && s != null) {
+                    Text("This monitor may only watch and listen.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
+
+                lastResult?.let { Text(it, color = AMBER, fontWeight = FontWeight.Bold) }
+                if ((mayListen || mayTalk) && s?.optString("audio") == "no_permission") {
+                    Text("The gate phone has no microphone permission: no gate audio.", color = AMBER, style = MaterialTheme.typography.bodySmall)
+                }
+                if (talking) Text("Speaking… release to stop", color = BLUE, style = MaterialTheme.typography.bodySmall)
+                if (mayTalk && s?.optBoolean("talkBusy") == true && !talking) {
+                    Text("Another monitor is talking", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                }
+
+                s?.let { GateStatusOverlay(it) }
+            }
         }
 
         if (!live) {
@@ -164,120 +295,6 @@ fun LiveScreen(onBack: () -> Unit) {
                     .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
-        }
-
-        // ---- Bottom: answers, Listen, Hold to talk, Open / Close, Siren off ----
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(start = 12.dp, end = 12.dp, top = 32.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            lastResult?.let { Text(it, color = AMBER, fontWeight = FontWeight.Bold) }
-            if (s?.optString("audio") == "no_permission") {
-                Text("The gate phone has no microphone permission: no gate audio.", color = AMBER, style = MaterialTheme.typography.bodySmall)
-            }
-            // "alarm" false: the gate has its siren switched off (REQ-049). Missing (older gate) = on.
-            if (mayControl && s?.optBoolean("alarm", true) == true && s.optBoolean("siren")) {
-                Button(
-                    onClick = { c.sirenOff() },
-                    colors = ButtonDefaults.buttonColors(containerColor = RED, contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                ) { Text("Siren off", fontWeight = FontWeight.Bold) }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val on = listen.listening(now)
-                val left = listen.secondsLeft(now)
-                Button(
-                    onClick = { MonitorRuntime.onListenButton() },
-                    enabled = connected,
-                    colors = if (on) ButtonDefaults.buttonColors(containerColor = GREEN, contentColor = Color.Black)
-                    else ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(52.dp)
-                ) {
-                    Icon(if (on) Icons.Default.Hearing else Icons.Default.HearingDisabled, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        when {
-                            left != null -> "Listening · $left s"
-                            on -> "Listening"
-                            else -> "Listen: off"
-                        }
-                    )
-                }
-                if (left != null) {
-                    TextButton(onClick = { MonitorRuntime.stopListening() }) { Text("Stop", color = Color.White) }
-                }
-            }
-
-            val busy = s?.optBoolean("talkBusy") == true
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .background(
-                        when {
-                            talking -> RED
-                            !connected || busy -> Color(0xFF424242).copy(alpha = 0.8f)
-                            else -> BLUE
-                        },
-                        RoundedCornerShape(30.dp)
-                    )
-                    .pointerInput(connected, busy) {
-                        awaitEachGesture {
-                            awaitFirstDown()
-                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                                PackageManager.PERMISSION_GRANTED
-                            if (!granted) {
-                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                waitForUpOrCancellation()
-                                return@awaitEachGesture
-                            }
-                            if (!connected || busy) {
-                                waitForUpOrCancellation(); return@awaitEachGesture
-                            }
-                            talking = MonitorRuntime.onTalkPressed()
-                            waitForUpOrCancellation()
-                            MonitorRuntime.onTalkReleased()
-                            talking = false
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Mic, null, tint = Color.White)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
-                            talking -> "Speaking… release to stop"
-                            busy -> "Busy: another monitor is talking"
-                            else -> "Hold to talk"
-                        },
-                        color = Color.White, fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            if (mayControl) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { c.open() },
-                        colors = ButtonDefaults.buttonColors(containerColor = GREEN, contentColor = Color.Black),
-                        modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text("Open gate", fontWeight = FontWeight.Bold) }
-                    Button(
-                        onClick = { c.close() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f), contentColor = Color.White),
-                        modifier = Modifier.weight(1f).height(52.dp)
-                    ) { Text("Close now") }
-                }
-            } else if (connected && s != null) {
-                Text("This monitor may only watch and listen.", color = Color.White, style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 

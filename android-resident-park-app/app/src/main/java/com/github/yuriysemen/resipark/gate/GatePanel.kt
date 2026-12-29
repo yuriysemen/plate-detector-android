@@ -84,7 +84,7 @@ internal fun statusDetail(
 }
 
 /**
- * Gate control panel drawn over the bottom of the camera screen: gate picture and state (or the
+ * Gate control panel drawn over the top of the camera screen, under the top bar: gate picture and state (or the
  * gate controller link status), Open, alarm (if the "Siren (alarm)" setting is on), alerts, the access result for the last unknown
  * plate, and the event log. The access list, gate controller and monitoring are in the top-left menu ([MainMenuButton]).
  */
