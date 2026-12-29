@@ -38,5 +38,8 @@
         <path android:pathData="M82,68 V61 H75" android:strokeColor="#00E676" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M28,79 V86 H35" android:strokeColor="#00E676" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M82,79 V86 H75" android:strokeColor="#00E676" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M70.9,62 A10.1,10.1 0 1 0 91.1,62 A10.1,10.1 0 1 0 70.9,62 Z" android:fillColor="#0E1A2B" />
+        <path android:pathData="M72.5,62 A8.5,8.5 0 1 0 89.5,62 A8.5,8.5 0 1 0 72.5,62 Z" android:fillColor="#00C853" />
+        <path android:pathData="M76.92,62.26 L79.81,65.23 L85.25,59.11" android:strokeColor="#FFFFFF" android:strokeWidth="2.72" android:strokeLineCap="round" android:strokeLineJoin="round" />
     </group>
 </vector>

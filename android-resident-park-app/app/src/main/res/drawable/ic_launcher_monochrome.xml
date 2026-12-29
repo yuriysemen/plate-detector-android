@@ -30,8 +30,9 @@
             <path android:pathData="M19.5 2.3 H4.5 L3.5 16.5 Q7 14.5 11.5 14.5 Q21 14.5 21 26.5 Q21 37.7 11.5 37.7 Q4.5 37.7 1.5 33.5" android:strokeColor="#FF000000" android:strokeWidth="6.2" android:strokeMiterLimit="1.5" />
         </group>
         <path android:pathData="M28,68 V61 H35" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
-        <path android:pathData="M82,68 V61 H75" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M28,79 V86 H35" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M82,79 V86 H75" android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M72.5,62 A8.5,8.5 0 1 0 89.5,62 A8.5,8.5 0 1 0 72.5,62 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M76.92,62.26 L79.81,65.23 L85.25,59.11" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.72" android:strokeLineCap="round" android:strokeLineJoin="round" />
     </group>
 </vector>
