@@ -1,0 +1,14 @@
+<section id="wiring" class="light">
+<p class="eyebrow">Technical · Controller box</p>
+<h2>How the controller box is wired</h2>
+<div class="row" style="align-items:flex-start;gap:56px">
+<img class="shot rise" src="assets/wiring-1.png" alt="Wiring diagram of the controller box. The gate controller's 24 V AUX output goes through a 2 A fuse and a 1N5822 diode to an XL4015 module that makes 5 V. An ESP32 DevKit V1 drives three relays: D26 to Relay 1 OPEN, wired to the gate controller's OPEN terminals in parallel with its own button; D27 to Relay 2 SIREN, switching 24 V to a siren; D25 to Relay 3 CLOSE, wired to the controller's CLOSE terminals only if it has a CLOSE input. Two reed switches, open and closed, go to D19 and D18 through 1k inline resistors with 10k pull-ups to 3.3 V. The ESP32 talks to the phone over Bluetooth LE with signed commands." style="width:1110px;height:650px;flex:none;background:#FFFFFF;padding:12px;box-sizing:border-box">
+<div class="facts" style="width:498px;flex:none;gap:30px">
+<div class="fact rise d1"><p class="big">Power</p><p class="body">24 V from the gate controller, through a fuse and a diode; the XL4015 makes 5 V.</p></div>
+<div class="fact rise d2"><p class="big">ESP32</p><p class="body">Talks to the phone over Bluetooth LE. Every command is signed.</p></div>
+<div class="fact rise d3"><p class="big">Relays</p><p class="body">OPEN, beside the gate’s own button. SIREN and CLOSE where the gate has them.</p></div>
+<div class="fact rise d4"><p class="big">Reed switches</p><p class="body">Tell the phone the gate is fully open or fully closed.</p></div>
+</div>
+</div>
+<aside>The wiring of the controller box, the gate driver. It takes its power from the gate controller’s 24 V auxiliary output, through a 2 A fuse and a diode against reversed wires, and an XL4015 module turns that into 5 V for the ESP32 and the relays. The ESP32 is the only thing that talks to the phone, over Bluetooth LE, and it acts only on commands signed with the shared secret. Relay 1 is wired in parallel with the gate’s own OPEN button, so the gate’s remote and buttons keep working. Relay 2 drives a siren and relay 3 a separate CLOSE input, for gates that have them; the simplest build, like the garage in the photos, uses relay 1 alone. Two reed switches with magnets on the door tell the phone when it is fully open or fully closed.</aside>
+</section>

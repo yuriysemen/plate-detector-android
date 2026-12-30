@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Plate Detector — gate access system</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="A phone at the entrance reads the number plate on the device and opens the gate for cars on the list. Slides about the Plate Detector gate access system.">
+<meta property="og:title" content="Plate Detector — gate access system">
+<meta property="og:description" content="A phone at the entrance reads the number plate on the device and opens the gate for cars on the list. Slides about the Plate Detector gate access system.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raw.githubusercontent.com/yuriysemen/plate-detector-android/main/docs/deck-cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&amp;display=swap">
+<link rel="stylesheet" href="deck.css">
+<style>
+html,body{margin:0;height:100%;background:#0B111B;overflow:hidden;font-family:Inter,Arial,sans-serif}
+#stage{position:fixed;inset:0 0 56px 0;display:flex;align-items:center;justify-content:center}
+.frame{position:absolute;width:1920px;height:1080px;left:50%;top:50%;transform-origin:center;display:none;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.frame.on{display:block}
+.frame>section{position:absolute;left:0;top:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden}
+aside{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:6px;padding:0 14px;box-sizing:border-box;background:#111A27;color:#B7C3D3;font-size:15px;border-top:1px solid #1E2B3D}
+#bar button,#bar a{background:none;border:1px solid #2A3A52;color:#EEF2F6;border-radius:8px;height:36px;min-width:36px;padding:0 12px;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#bar button:hover,#bar a:hover{background:#1C2D47}
+#bar .sp{flex:1}
+#bar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#EEF2F6}
+#count{min-width:70px;text-align:center;font-variant-numeric:tabular-nums}
+#progress{position:fixed;left:0;bottom:56px;height:3px;background:#F2B544;transition:width .25s}
+#notes{position:fixed;left:0;right:0;bottom:56px;max-height:32vh;overflow:auto;background:#111A27ee;color:#DDE5EE;padding:16px 22px;font-size:17px;line-height:1.5;display:none;border-top:1px solid #1E2B3D}
+body.notes #notes{display:block}
+body.grid{overflow:auto}
+body.grid #stage{position:static;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;padding:18px 18px 80px}
+body.grid .frame{display:block;position:relative;left:auto;top:auto;width:auto;height:auto;aspect-ratio:16/9;overflow:hidden;cursor:pointer;transform:none!important;box-shadow:0 4px 14px rgba(0,0,0,.5);outline:3px solid transparent}
+body.grid .frame.on{outline-color:#F2B544}
+body.grid .frame>section{transform-origin:0 0;transform:scale(var(--k,.16))}
+body.grid .frame *{animation:none!important}
+body.grid #notes,body.grid #progress{display:none}
+@media (max-width:700px){#bar .t,#bar .hide-s{display:none}}
+@media print{html,body{overflow:visible;height:auto;background:#fff}#bar,#notes,#progress{display:none}#stage{position:static;display:block}.frame{display:block;position:relative;left:0;top:0;transform:none!important;page-break-after:always;box-shadow:none}@page{size:1920px 1080px;margin:0}}
+</style></head><body>
+<div id="stage">
+<div class="frame" data-id="cover"><section id="cover" class="dark" data-transition="fade">
+<div style="width:680px;display:flex;flex-direction:column;justify-content:center;height:824px">
+<p class="eyebrow rise">Plate Detector · gate access</p>
+<h1 class="rise d1">The gate that knows your guests</h1>
+<p class="lead rise d2" style="margin-top:40px;width:660px">A phone at the entrance reads the number plate on the device and opens the gate for cars on the guest list. It already runs on a real garage door.</p>
+</div>
+<svg aria-hidden="true" viewBox="0 0 1100 1080" style="position:absolute;right:0;top:0;width:1100px;height:1080px"><defs><radialGradient id="cvg"><stop offset="0" stop-color="#F2B544" stop-opacity=".2"/><stop offset="1" stop-color="#F2B544" stop-opacity="0"/></radialGradient></defs><circle cx="610" cy="540" r="520" fill="url(#cvg)"/></svg>
+<img src="assets/car-front.jpg" alt="" style="position:absolute;left:852px;top:330px;width:920px;height:420px;border-radius:40px;object-fit:cover">
+<svg aria-label="A phone held sideways at a gate shows a white car driving straight at the camera with its headlights on in light fog. Its Ukrainian number plate AA 2345 BC, in a black plate holder, is outlined by a green detection box, green because the gate is opening. Just above the box a label with a green check reads 96% | AA 2345 BC · Gate opening. The top bar shows a menu button, the status DETECTED, and a red recording dot." viewBox="-10 -10 980 480" style="position:absolute;left:822px;top:300px;width:980px;height:480px"><g transform="translate(20 20) scale(0.575)">
+<defs><linearGradient id="plg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".16"/></linearGradient>
+<linearGradient id="plh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF3D6" stop-opacity=".14"/><stop offset=".5" stop-color="#FFF3D6" stop-opacity="0"/><stop offset="1" stop-color="#FFF3D6" stop-opacity=".14"/></linearGradient>
+<linearGradient id="pld" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15171B" stop-opacity=".36"/><stop offset="1" stop-color="#15171B" stop-opacity=".5"/></linearGradient>
+<linearGradient id="hold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B2D32"/><stop offset=".5" stop-color="#17181C"/><stop offset="1" stop-color="#0C0D10"/></linearGradient>
+<filter id="pls" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="0.45"/></filter></defs>
+<rect x="618" y="531" width="366" height="98" rx="10" fill="#000000" opacity=".5"/>
+<g transform="translate(631 536)" filter="url(#pls)">
+<rect width="338" height="74" rx="7" fill="#E4E6E1"/>
+<rect x="3" y="3" width="332" height="68" rx="5" fill="none" stroke="#1C1F24" stroke-width="2.6"/>
+<path d="M8 3 H36 V71 H8 A5 5 0 0 1 3 66 V8 A5 5 0 0 1 8 3 Z" fill="#1E4FB8"/>
+<rect x="11" y="11" width="18" height="7" fill="#2F7DF0"/><rect x="11" y="18" width="18" height="7" fill="#FFD21F"/>
+<text x="20" y="60" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#F2F3F5">UA</text>
+<path d="M0 40 L11 0 L22 40 M4.5 27 H17.5" transform="translate(48 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M0 40 L11 0 L22 40 M4.5 27 H17.5" transform="translate(79 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M1.5 10 Q2.5 2.3 11 2.3 Q19.7 2.3 19.7 10.5 Q19.7 16 14.5 21.5 L2 37.7 H22" transform="translate(123 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M2 6 Q5 2.3 11 2.3 Q19.5 2.3 19.5 10.5 Q19.5 18.6 10 18.6 Q21 18.6 21 28.6 Q21 37.7 11 37.7 Q4 37.7 1 33.5" transform="translate(154 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M16.5 40 V2.3 L1.5 28.5 H23" transform="translate(185 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M19.5 2.3 H4.5 L3.5 16.5 Q7 14.5 11.5 14.5 Q21 14.5 21 26.5 Q21 37.7 11.5 37.7 Q4.5 37.7 1.5 33.5" transform="translate(216 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M2 2.3 H12 Q19.5 2.3 19.5 10.3 Q19.5 18.5 12 18.5 H2 M2 18.5 H13 Q21 18.5 21 28.5 Q21 37.7 13 37.7 H2 M2 0 V40" transform="translate(260 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/><path d="M21 8 Q18 2.3 11 2.3 Q2.3 2.3 2.3 12 V28 Q2.3 37.7 11 37.7 Q18 37.7 21 32" transform="translate(291 13) scale(1.2)" fill="none" stroke="#121417" stroke-width="5.9" stroke-linejoin="miter" stroke-miterlimit="1.5"/>
+<circle cx="106" cy="10" r="3" fill="#B9BCB6"/><circle cx="246" cy="10" r="3" fill="#B9BCB6"/>
+<rect width="338" height="74" rx="7" fill="url(#plg)"/>
+<rect width="338" height="74" rx="7" fill="url(#plh)"/>
+<rect width="338" height="74" rx="7" fill="url(#pld)"/>
+<rect width="338" height="74" rx="7" fill="#8A8F96" opacity=".10"/>
+<path fill-rule="evenodd" d="M-2 -8 H340 A9 9 0 0 1 349 1 V77 A9 9 0 0 1 340 86 H-2 A9 9 0 0 1 -11 77 V1 A9 9 0 0 1 -2 -8 Z M5 2 A3 3 0 0 0 2 5 V69 A3 3 0 0 0 5 72 H333 A3 3 0 0 0 336 69 V5 A3 3 0 0 0 333 2 Z" fill="url(#hold)"/>
+<path d="M-2 -7 H340" stroke="#4A4D53" stroke-width="1.5" opacity=".8"/>
+<path d="M5 72.5 H333" stroke="#000000" stroke-width="1.5" opacity=".6"/>
+<rect x="150" y="76" width="38" height="5" rx="2" fill="#26282D"/>
+</g>
+<rect x="605" y="513" width="390" height="120" fill="none" stroke="#4ADE80" stroke-width="6"/>
+</g><defs><linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity=".55"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></linearGradient></defs>
+<rect x="20" y="20" width="920" height="76" fill="url(#tb)"/>
+<path d="M48 48 H72 M48 57 H72 M48 66 H72" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+<text x="480" y="65" text-anchor="middle" font-family="Roboto, Arial, sans-serif" font-size="21" font-weight="600" fill="#FFFFFF">DETECTED</text>
+<circle cx="908" cy="57" r="8" fill="#FF5252"/>
+<rect x="367" y="286" width="292" height="28" fill="#000000" fill-opacity=".63"/>
+<circle cx="381" cy="300" r="8" fill="#4ADE80"/>
+<path d="M377 300 L380 303.5 L385.5 296.5" stroke="#0E1A2B" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="395" y="306" font-family="Roboto, Arial, sans-serif" font-size="17" fill="#FFFFFF">96% | AA 2345 BC<tspan fill="#F2B544"> · Gate opening</tspan></text><path fill-rule="evenodd" d="M60 0 H900 A60 60 0 0 1 960 60 V400 A60 60 0 0 1 900 460 H60 A60 60 0 0 1 0 400 V60 A60 60 0 0 1 60 0 Z M60 20 A40 40 0 0 0 20 60 V400 A40 40 0 0 0 60 440 H900 A40 40 0 0 0 940 400 V60 A40 40 0 0 0 900 20 Z" fill="#0A0D13" stroke="#33445F" stroke-width="3"/>
+<rect x="250" y="-7" width="80" height="7" rx="3" fill="#2A3447"/><rect x="360" y="-7" width="120" height="7" rx="3" fill="#2A3447"/>
+<circle cx="44" cy="230" r="8" fill="#05080F" stroke="#1E2738" stroke-width="2"/></svg>
+<aside>Open on the picture: a phone at the gate sees the car coming, reads the plate, finds it on the guest list and the gate opens. One sentence: “This is a phone running our app; recognising the plate already works today, on the device, with no internet.” Then move on. Photo: Janosch Jost on Unsplash (Unsplash License); the Ukrainian plate is added for illustration.</aside>
+</section></div>
+<div class="frame" data-id="drive-in"><section id="drive-in" class="light">
+<p class="eyebrow">Live demo · a real garage</p>
+<h2>A car drives in, the door opens and closes by itself</h2>
+<div class="row" style="align-items:flex-start;gap:64px">
+<div style="width:800px;flex:none;display:flex;flex-direction:column;gap:14px">
+<div class="rise" style="position:relative;width:800px;height:450px;flex:none;border-radius:24px;overflow:hidden;background:#0B0F14">
+<video src="assets/drive-in-1.mp4" poster="assets/drive-in-2.jpg" autoplay muted loop playsinline aria-label="Real video at a garage, filmed from the ground beside the door, with four pauses that zoom in on the Gate Monitor tablet. Pause 1: no plate from the list read yet, the door stays closed. A white SUV stops and reverses. Pause 2: the plate is read and found on the accepted list, the door opens by itself. The garage door rises and the car backs in. Pause 3: the car is gone, the system waits the set time, 15 seconds here, counting down. Pause 4: time is up and no car is in view, the door closes by itself; the door’s own photocell beam stops it if a car is in the way. The camera phone stands on a tripod by the door post." style="position:absolute;left:0;top:0;width:800px;height:450px;object-fit:cover"></video>
+<p style="position:absolute;margin:0;white-space:nowrap;font-size:24px;font-weight:700;border-radius:999px;padding:4px 14px;left:307px;top:24px;color:#FFFFFF;background:#1D4ED8">← Camera phone</p>
+<p style="position:absolute;margin:0;white-space:nowrap;font-size:24px;font-weight:700;border-radius:999px;padding:4px 14px;left:150px;top:118px;color:#0E1A2B;background:#F2B544">← Garage door</p>
+<p style="position:absolute;margin:0;white-space:nowrap;font-size:24px;font-weight:700;border-radius:999px;padding:4px 14px;left:20px;top:248px;color:#FFFFFF;background:#1D4ED8">Gate Monitor ↓</p>
+<p style="position:absolute;margin:0;white-space:nowrap;font-size:24px;font-weight:700;border-radius:999px;padding:4px 14px;right:14px;top:14px;font-weight:600;color:#FFFFFF;background:rgba(0,0,0,.6)">2× speed</p>
+</div>
+<div class="rise d1" style="display:flex;align-items:flex-start;padding:2px 0 2px 20px;border-left:6px solid #1D4ED8">
+<p class="body"><strong style="color:#1E293B">Camera:</strong> on a tripod for the demo. Installed, the phone is closed in the camera box, screwed to the wall.</p>
+</div>
+<div class="rise d2" style="display:flex;align-items:flex-start;padding:2px 0 2px 20px;border-left:6px solid #F2B544">
+<p class="body"><strong style="color:#1E293B">Gate Monitor:</strong> in the shot only for the video. In use, it stays with whoever is in charge of the gate: guard post, reception or office.</p>
+</div>
+</div>
+<div class="facts" style="width:800px;flex:none;gap:30px">
+<div class="fact rise d1"><p class="big">1 · The car arrives</p><p class="body">The camera box reads the plate. AA 2345 BC is on the list.</p></div>
+<div class="fact rise d2"><p class="big">2 · The door opens</p><p class="body">A signed command over Bluetooth to the controller box, which presses the motor’s button input.</p></div>
+<div class="fact rise d3"><p class="big">3 · The car drives in</p><p class="body">While a car is still in view, the door stays open.</p></div>
+<div class="fact rise d4"><p class="big">4 · The door closes</p><p class="body">By itself after the set delay, 20 s by default. Nobody touches a remote.</p></div>
+</div>
+</div>
+<aside>The video is real, filmed at a garage and played at double speed, with four pauses that zoom in on the Gate Monitor tablet and say what the system is doing. Pause 1: the car has not been read yet, so the door stays closed. Pause 2: the camera reads the plate and finds it on the accepted list, and the tablet’s status switches from “gate closed” to “gate opening”; the door opens by itself and the car backs in. Pause 3: the car is gone from the camera’s view, and the system waits the set time before closing; it was 15 seconds in this demo, 20 by default, and the tablet counts it down. Pause 4: time is up and there is still no car in view, so the system closes the door by itself. Safety stays with the door itself: its own photocell beam, a light sender and receiver across the opening, stops the door if a car is in the way, exactly as with the remote. A resident drives up; the phone in the camera box reads the plate and finds it on the access list. It sends a signed command over Bluetooth to the controller box, the small box next to the door motor, which presses the motor’s own button input. Auto-close only acts on openings made by the app; the door’s own remote and wall button keep working as before. In the video the camera phone stands on a tripod and the tablet lies next to it only so both fit in one shot. In a real installation the phone is closed in the 3D‑printed camera box, screwed to the wall beside the gate, and the Gate Monitor tablet stays with the people responsible for the gate, at the guard post, reception or office, anywhere on the site’s network.</aside>
+</section></div>
+<div class="frame" data-id="promise"><section id="promise" class="amber">
+<p class="eyebrow" style="color:#0E1A2B">The idea</p>
+<p class="statement rise" style="width:1500px">No cards, no remotes, no guard on duty. The car itself is the pass.</p>
+<div class="pflow rise d1">
+<div class="pcard"><div class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V4a2 2 0 0 1 2-2h3M17 2h3a2 2 0 0 1 2 2v3M22 17v3a2 2 0 0 1-2 2h-3M7 22H4a2 2 0 0 1-2-2v-3" stroke-width="1.8"/><path d="M6.5 12.5l1.2-3A1.6 1.6 0 0 1 9.2 8.5h5.6a1.6 1.6 0 0 1 1.5 1L17.5 12.5"/><rect x="5.5" y="12.5" width="13" height="4.5" rx="1"/><path d="M7 17v1.5M17 17v1.5"/><rect x="9.6" y="13.9" width="4.8" height="1.8" rx=".3" fill="#4ADE80" stroke="#4ADE80" stroke-width=".8"/></svg></div><p class="pnum">01</p><p class="pt">Sees the car</p><p class="pd">An ordinary Android phone at the gate</p></div>
+<p class="parrow">→</p>
+<div class="pcard"><div class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="6.5" width="21" height="11" rx="2"/><rect x="2.6" y="7.6" width="3" height="8.8" rx=".5" fill="#3B82F6" stroke="none"/><text x="14.2" y="14.3" text-anchor="middle" textLength="13.5" lengthAdjust="spacingAndGlyphs" font-family="Arial,sans-serif" font-size="6" font-weight="700" fill="currentColor" stroke="none">AA 23</text></svg></div><p class="pnum">02</p><p class="pt">Reads the plate</p><p class="pd">On the phone, no internet needed</p></div>
+<p class="parrow">→</p>
+<div class="pcard"><div class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M15.5 11.5l2.2 2.2 4.3-4.6" stroke="#4ADE80" stroke-width="2.4"/></svg></div><p class="pnum">03</p><p class="pt">Checks the list</p><p class="pd">Residents, staff and expected guests</p></div>
+<p class="parrow">→</p>
+<div class="pcard"><div class="pbadge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="13" width="5" height="9" rx="1"/><circle cx="5.5" cy="11" r="1.8"/><path d="M6.9 10 21 2.5"/><path d="M10.3 8.2l1 1.9M14.3 6.1l1 1.9M18.2 4l1 1.9" stroke-width="1.6"/><path d="M1.5 22h21" stroke-width="1.6"/></svg></div><p class="pnum">04</p><p class="pt">Opens the gate</p><p class="pd">A signal to the gate controller, logged</p></div>
+</div>
+<div class="replaces rise d2"><p class="rlabel">Replaces</p><div class="rep"><div class="rico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><rect x="5" y="8.5" width="4" height="3" rx=".6"/><path d="M5 15h8"/><path d="M3 21 21 3" stroke="#B91C1C" stroke-width="2.4"/></svg></div><p>Access cards</p></div><div class="rep"><div class="rico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="8" r="1.8"/><circle cx="12" cy="14" r="1.8"/><path d="M3 21 21 3" stroke="#B91C1C" stroke-width="2.4"/></svg></div><p>Remotes</p></div><div class="rep"><div class="rico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7.5 12 4l6 3.5-1 1.5H7z"/><path d="M8 9.5a4 4 0 0 0 8 0"/><path d="M4 21.5a8 8 0 0 1 16 0"/><path d="M3 21 21 3" stroke="#B91C1C" stroke-width="2.4"/></svg></div><p>Guard on duty</p></div></div>
+<aside>The whole value in one line. Residents, staff and expected guests just drive up. Everything happens on an ordinary Android phone.</aside>
+</section></div>
+<div class="frame" data-id="wiring"><section id="wiring" class="light">
+<p class="eyebrow">Technical · Controller box</p>
+<h2>How the controller box is wired</h2>
+<div class="row" style="align-items:flex-start;gap:56px">
+<img class="shot rise" src="assets/wiring-1.png" alt="Wiring diagram of the controller box. The gate controller's 24 V AUX output goes through a 2 A fuse and a 1N5822 diode to an XL4015 module that makes 5 V. An ESP32 DevKit V1 drives three relays: D26 to Relay 1 OPEN, wired to the gate controller's OPEN terminals in parallel with its own button; D27 to Relay 2 SIREN, switching 24 V to a siren; D25 to Relay 3 CLOSE, wired to the controller's CLOSE terminals only if it has a CLOSE input. Two reed switches, open and closed, go to D19 and D18 through 1k inline resistors with 10k pull-ups to 3.3 V. The ESP32 talks to the phone over Bluetooth LE with signed commands." style="width:1110px;height:650px;flex:none;background:#FFFFFF;padding:12px;box-sizing:border-box">
+<div class="facts" style="width:498px;flex:none;gap:30px">
+<div class="fact rise d1"><p class="big">Power</p><p class="body">24 V from the gate controller, through a fuse and a diode; the XL4015 makes 5 V.</p></div>
+<div class="fact rise d2"><p class="big">ESP32</p><p class="body">Talks to the phone over Bluetooth LE. Every command is signed.</p></div>
+<div class="fact rise d3"><p class="big">Relays</p><p class="body">OPEN, beside the gate’s own button. SIREN and CLOSE where the gate has them.</p></div>
+<div class="fact rise d4"><p class="big">Reed switches</p><p class="body">Tell the phone the gate is fully open or fully closed.</p></div>
+</div>
+</div>
+<aside>The wiring of the controller box, the gate driver. It takes its power from the gate controller’s 24 V auxiliary output, through a 2 A fuse and a diode against reversed wires, and an XL4015 module turns that into 5 V for the ESP32 and the relays. The ESP32 is the only thing that talks to the phone, over Bluetooth LE, and it acts only on commands signed with the shared secret. Relay 1 is wired in parallel with the gate’s own OPEN button, so the gate’s remote and buttons keep working. Relay 2 drives a siren and relay 3 a separate CLOSE input, for gates that have them; the simplest build, like the garage in the photos, uses relay 1 alone. Two reed switches with magnets on the door tell the phone when it is fully open or fully closed.</aside>
+</section></div>
+<div class="frame" data-id="inside-box"><section id="inside-box" class="light">
+<p class="eyebrow">Technical · Controller box</p>
+<h2>Inside the controller box</h2>
+<div class="row" style="align-items:flex-start;gap:56px">
+<img class="shot rise" src="assets/inside-box-1.png" alt="Top view of the open controller box, a plastic junction box of about 120 by 80 by 50 mm. Inside: an ESP32 on a screw-terminal board, an XL4015 power module and three relay modules labelled CLOSE, OPEN and SIREN, all wired together. Four cable glands in the bottom lead to the two reed switches with magnets on the gate leaf, to the gate operator controller's OPEN and CLOSE terminals, to a 24 V siren, and to the controller's 24 V AUX supply. Next to the box, the phone running ResiPark at the camera, linked by Bluetooth LE with no cable." style="width:871px;height:650px;flex:none;background:#FFFFFF;padding:12px;box-sizing:border-box">
+<div class="facts" style="width:737px;flex:none;gap:34px">
+<div class="fact rise d1"><p class="big">A plain junction box</p><p class="body">About 120 × 80 × 50 mm, from a hardware store.</p></div>
+<div class="fact rise d2"><p class="big">Four cables out</p><p class="body">Reed switches, the gate controller, a siren and 24 V in, each through its own gland.</p></div>
+<div class="fact rise d3"><p class="big">Easy to service</p><p class="body">The ESP32 sits on a screw-terminal board, so its USB-C stays reachable for updates.</p></div>
+<div class="fact rise d4"><p class="big">No cable to the phone</p><p class="body">The camera box and the controller box are linked only by Bluetooth.</p></div>
+</div>
+</div>
+<aside>What the controller box looks like with the lid off. It is an ordinary plastic electrical junction box from a hardware store, about 120 by 80 by 50 millimetres. Inside are the ESP32 on a screw-terminal board, the XL4015 power module and up to three relays. Four cables leave through glands: one to the two reed switches on the door, one to the gate controller’s OPEN and CLOSE terminals, one to a siren and one bringing 24 V in. The ESP32’s USB-C port stays reachable, so the firmware can be updated on site. There is no cable between the boxes: the phone in the camera box talks to this box over Bluetooth only.</aside>
+</section></div>
+<div class="frame" data-id="box"><section id="box" class="light">
+<p class="eyebrow">Hardware · two small boxes · no network needed</p>
+<h2>Two small boxes, linked by Bluetooth</h2>
+<div class="row" style="align-items:stretch;gap:24px">
+<div class="fpanel blue rise" style="width:470px;flex:none;box-sizing:border-box">
+<h3>Camera box · 3D‑printed</h3>
+<div style="position:relative;width:382px;height:424px">
+<svg aria-label="Scale drawing of the camera box, front view. A closed black 3D-printed box, about 105 by 235 mm, with a small rectangular glass window at the top left of the front, 3 mm larger on every side than the phone's cameras and flash. Behind the black front, drawn dashed, sits a Samsung Galaxy A26 phone, 164 mm tall, back facing out; only its three camera lenses, in a column, and the flash show through the window. Below the phone, hidden inside the box and drawn dashed, the USB-C plug goes into the phone and its cable runs straight down to a cable gland in the bottom of the box. The only thing leaving the box is that one USB-C PD power cable." viewBox="0 0 382 424" style="position:absolute;left:0;top:0;width:382px;height:424px">
+<defs><marker id="b1-ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#6B7280"/></marker></defs>
+<path d="M112 50 V26 M259 50 V26" stroke="#9CA3AF" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M116 34 H255" stroke="#6B7280" stroke-width="2" marker-start="url(#b1-ar)" marker-end="url(#b1-ar)"/>
+<path d="M112 50 H80 M112 379 H80" stroke="#9CA3AF" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M86 54 V375" stroke="#6B7280" stroke-width="2" marker-start="url(#b1-ar)" marker-end="url(#b1-ar)"/>
+<rect x="112" y="50" width="147" height="329" rx="16" fill="#15181D"/>
+<rect x="112" y="50" width="147" height="329" rx="16" fill="none" stroke="#2E343D" stroke-width="3"/>
+<circle cx="122" cy="60" r="3" fill="#2E343D"/><circle cx="249" cy="60" r="3" fill="#2E343D"/><circle cx="122" cy="369" r="3" fill="#2E343D"/><circle cx="249" cy="369" r="3" fill="#2E343D"/>
+<rect x="131.25" y="68" width="108.5" height="229.6" rx="12" fill="none" stroke="#6B7280" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="137" y="74" width="41" height="72" rx="3" fill="#1E2A3A"/>
+<rect x="141" y="78" width="20" height="64" rx="10" fill="#0F1318"/>
+<circle cx="151" cy="88" r="7.7" fill="#10151C" stroke="#556070" stroke-width="2.5"/><circle cx="151" cy="88" r="3.4" fill="#1E3A5F"/>
+<circle cx="151" cy="110" r="7.7" fill="#10151C" stroke="#556070" stroke-width="2.5"/><circle cx="151" cy="110" r="3.4" fill="#1E3A5F"/>
+<circle cx="151" cy="132" r="7.7" fill="#10151C" stroke="#556070" stroke-width="2.5"/><circle cx="151" cy="132" r="3.4" fill="#1E3A5F"/>
+<circle cx="171" cy="88" r="3" fill="#F2B544"/>
+<path d="M140 144 L160 76 H172 L152 144 Z" fill="#FFFFFF" opacity=".08"/>
+<rect x="137" y="74" width="41" height="72" rx="3" fill="none" stroke="#9CC3E6" stroke-width="2.5"/>
+<rect x="177" y="298" width="17" height="42" rx="4" fill="none" stroke="#6B7280" stroke-width="2" stroke-dasharray="5 4"/>
+<path d="M185.5 340 V379" stroke="#6B7280" stroke-width="2.5" stroke-dasharray="5 4"/>
+<path d="M240 68 H290 M240 297.6 H290" stroke="#9CA3AF" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M282 72 V293.6" stroke="#6B7280" stroke-width="2" marker-start="url(#b1-ar)" marker-end="url(#b1-ar)"/>
+<rect x="172" y="379" width="27" height="14" rx="3" fill="#2E343D"/>
+<path d="M185.5 393 C185.5 410 208 414 248 414 H330" fill="none" stroke="#15181D" stroke-width="7" stroke-linecap="round"/>
+<rect x="330" y="407" width="30" height="14" rx="4" fill="#2E343D"/>
+<rect x="360" y="410.5" width="10" height="7" rx="2" fill="#9CA3AF"/>
+</svg>
+<p style="position:absolute;left:125px;top:0;width:121px;margin:0;line-height:1;white-space:nowrap;text-align:center;font-size:24px;color:#4A5568">≈ 105 mm</p>
+<p style="position:absolute;left:2px;top:202px;width:112px;margin:0;line-height:1;white-space:nowrap;text-align:center;font-size:24px;color:#4A5568;transform:rotate(-90deg)">≈ 235 mm</p>
+<p style="position:absolute;left:290px;top:171px;width:90px;margin:0;line-height:1;white-space:nowrap;font-size:24px;color:#4A5568">164 mm</p>
+<p style="position:absolute;left:226px;top:374px;width:120px;margin:0;line-height:1;white-space:nowrap;font-size:24px;font-weight:600;color:#1D4ED8">USB‑C PD</p>
+</div>
+<p class="body" style="margin-top:16px">Galaxy A26 and its USB‑C plug inside. A window 3 mm larger than the cameras and flash.</p>
+</div>
+<div class="rise d1" style="width:190px;flex:none;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px">
+<p style="font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:700;color:#1D4ED8;text-align:center;line-height:1.2">Bluetooth LE</p>
+<p style="font-size:64px;font-weight:700;line-height:1;color:#1D4ED8;text-align:center">⇄</p>
+<p style="font-size:24px;line-height:1.35;color:#4A5568;text-align:center">paired, signed commands</p>
+</div>
+<div class="fpanel blue rise d2" style="flex:1;box-sizing:border-box">
+<h3>Controller box · at the gate controller</h3>
+<div class="row" style="align-items:flex-start;gap:28px">
+<img class="photo" src="assets/box-1.jpg" alt="The real gate driver box, open, seen from above: a white junction box with cable glands, holding a single red relay module at the top, a red XL4015 step-down converter in the middle and a black ESP32 board at the bottom, with a screw terminal strip for the reed switch wires. Hand-written labels mark the wires: gate open, power, open and closed." style="width:360px;height:480px;flex:none">
+<div class="flist" style="flex:1">
+<div class="feat"><div class="badge boxb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M5 5V3M8 5V3M11 5V3M14 5V3M17 5V3M20 5V3M7 19v2M10 19v2M13 19v2M16 19v2"/></svg></div><div><p class="ft">ESP32</p><p class="fd">Bluetooth link to the phone, auto-close timer</p></div></div>
+<div class="feat"><div class="badge boxb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8l9-12h-7z"/></svg></div><div><p class="ft">XL4015</p><p class="fd">Takes the gate controller’s 24 V down to 5 V</p></div></div>
+<div class="feat"><div class="badge boxb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h3l4-3M14 12h3"/></svg></div><div><p class="ft">One relay</p><p class="fd">Pulses the gate’s single open / close input</p></div></div>
+<div class="feat"><div class="badge boxb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="10" height="6" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1"/><path d="M5.5 12h5"/></svg></div><div><p class="ft">Two reed switches</p><p class="fd">Tell the phone the gate is fully open or closed</p></div></div>
+</div>
+</div>
+</div>
+</div>
+<aside>The camera and the gate electronics are now two separate boxes. The camera box is a closed black box, printed on a 3D printer to fit the phone: a Samsung Galaxy A26 (164 × 77.5 × 7.7 mm) sits inside, back and cameras facing out. The front is black except for one small rectangular glass window over the cameras and the flash, 3 mm larger than them on every side, so the cameras see out and the flash can light the plate. The USB‑C plug stays inside the box too, so the box is a little taller than the phone: about 105 × 235 mm (an estimate; a right-angle plug would make it shorter). The only thing leaving it is one USB‑C PD power cable from a mains adapter. It needs no network, because the access list and the event log live on the phone. The controller box sits next to the gate controller and takes its 24 V. Inside: an ESP32 that talks to the phone over Bluetooth LE (paired with a PIN, every command signed, so only our phone can open the gate), an XL4015 that makes 5 V, one relay and two reed switches. This is the simplest version, the one in the photo: one relay pulses the gate’s single open / close button input, so the board opens the gate and closes it again after a set delay, and only if the app opened it. The reed switches tell it when the gate is fully open or closed. No siren in this version. Options for other gates: a second relay for a separate CLOSE input, and a siren relay. The parts cost very little; the gate’s own remote and buttons keep working.</aside>
+</section></div>
+<div class="frame" data-id="installed"><section id="installed" class="dark">
+<p class="eyebrow">Real installation</p>
+<h2>The controller box, next to the door motor</h2>
+<div class="row" style="align-items:flex-start;gap:48px">
+<div class="rise" style="width:420px;flex:none;display:flex;flex-direction:column;gap:12px">
+<div style="position:relative;width:420px;height:560px">
+<img class="photo" src="assets/installed-1.jpg" alt="Looking up at a garage ceiling: an AN-Motors overhead door motor on its rail above a sectional door, with the small white controller box mounted right beside it and a red cable running from the box along the door track." style="position:absolute;left:0;top:0;width:420px;height:560px">
+<p style="position:absolute;left:70px;top:178px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#FFFFFF;background:#1D4ED8;border-radius:999px;padding:4px 16px">Controller box ↓</p>
+<p style="position:absolute;left:186px;top:300px;margin:0;white-space:nowrap;font-size:24px;font-weight:600;color:#0E1A2B;background:#F2B544;border-radius:999px;padding:4px 16px">Door motor ↑</p>
+</div>
+<p class="body">Lids on</p>
+</div>
+<div class="rise d1" style="width:747px;flex:none;display:flex;flex-direction:column;gap:12px">
+<div style="position:relative;width:747px;height:560px">
+<img class="photo" src="assets/installed-2.jpg" alt="The same installation with both lids off: on top, the door motor's housing open, showing its own control board, transformer, motor and lamp; below it, the open controller box with an ESP32 board, a small power module and a relay, its LEDs lit, and a red cable leaving the box." style="position:absolute;left:0;top:0;width:747px;height:560px">
+<p style="position:absolute;left:344px;top:448px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#FFFFFF;background:#1D4ED8;border-radius:999px;padding:4px 16px">← Controller box</p>
+<p style="position:absolute;left:244px;top:212px;margin:0;white-space:nowrap;font-size:24px;font-weight:600;color:#0E1A2B;background:#F2B544;border-radius:999px;padding:4px 16px">← Motor’s own board</p>
+</div>
+<p class="body">Lids off</p>
+</div>
+<div class="facts rise d2" style="width:401px;flex:none;gap:32px">
+<div class="fact"><p class="big">Beside the motor</p><p class="body">A plain junction box, mounted next to the AN‑Motors door motor.</p></div>
+<div class="fact"><p class="big">Wired to its button</p><p class="body">One relay presses the motor’s own open / stop / close input.</p></div>
+<div class="fact"><p class="big">Nothing else changes</p><p class="body">The motor’s remote and wall button work as before.</p></div>
+</div>
+</div>
+<aside>This is the real garage from the drive-in slide. The small white box on the ceiling next to the AN-Motors door motor is the controller box: inside, on the right-hand photo with both lids off, are the ESP32 that takes signed commands from the camera phone over Bluetooth, a small power module and one relay. The relay is wired to the motor’s own button input, the same input as its wall button, so pressing it means open, stop or close, exactly as the motor already understands. Nothing else in the motor is changed: its remote, its wall button and its own safety work as before.</aside>
+</section></div>
+<div class="frame" data-id="how-it-works"><section id="how-it-works" class="dark">
+<p class="eyebrow">How it works · at the gate</p>
+<h2>Two boxes, two apps, no internet needed</h2>
+<div style="position:relative;width:1664px;height:620px">
+<div class="rise" style="position:absolute;top:0;height:124px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:16px 22px;left:0;width:420px"><h3 style="font-size:30px;margin:0 0 4px">Controller box</h3><p class="body">ESP32 and a relay.</p></div>
+<div class="rise" style="position:absolute;top:28px;width:160px;text-align:center;left:420px"><p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Bluetooth</p><p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p><p style="font-size:24px;color:#B7C3D3;margin:2px 0 0">signed</p></div>
+<div class="rise d1" style="position:absolute;top:0;height:124px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:16px 22px;left:580px;width:450px;border:3px solid #F2B544;padding:13px 19px"><h3 style="font-size:30px;margin:0 0 4px">Camera box · ResiPark</h3><p class="body">Reads the plate, checks the list.</p></div>
+<div class="rise d1" style="position:absolute;top:28px;width:160px;text-align:center;left:1030px"><p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Wi‑Fi / LAN</p><p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p><p style="font-size:24px;color:#B7C3D3;margin:2px 0 0">encrypted</p></div>
+<div class="rise d2" style="position:absolute;top:0;height:124px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:16px 22px;left:1190px;width:474px"><h3 style="font-size:30px;margin:0 0 4px">Monitor · Gate Monitor</h3><p class="body">Live picture, open, close, talk.</p></div>
+<div class="rise" style="position:absolute;left:30px;top:138px;width:360px;height:404px;border-radius:20px;overflow:hidden">
+<img class="photo" src="assets/installed-1.jpg" alt="The real controller box: a small white junction box mounted on the garage ceiling right beside the door motor, with a red cable running from it." style="position:absolute;left:0;top:0;width:360px;height:404px;object-fit:cover">
+<p style="position:absolute;left:14px;bottom:14px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#FFFFFF;background:#1D4ED8;border-radius:999px;padding:4px 14px">Real installation</p>
+</div>
+<div class="rise d1" style="position:absolute;left:707px;top:138px;width:196px;height:404px">
+<div style="position:absolute;left:-4px;top:94px;width:5px;height:54px;border-radius:3px 0 0 3px;background:#3A4150"></div>
+<div style="position:absolute;right:-4px;top:126px;width:5px;height:38px;border-radius:0 3px 3px 0;background:#3A4150"></div>
+<div style="position:absolute;inset:0;box-sizing:border-box;border-radius:30px;background:#05070A;border:2px solid #4A5262;box-shadow:0 28px 56px rgba(0,0,0,.6),0 0 0 1px #1B2029"></div>
+<div style="position:absolute;left:9px;top:9px;width:178px;height:386px;border-radius:21px;overflow:hidden;background:#000;clip-path:inset(0 round 21px)">
+<img src="assets/how-it-works-1.jpg" alt="A real screenshot of the ResiPark gate app: the live camera picture of a car with its plate boxed in red, the gate state and a banner saying the plate is not allowed, with Open and Add buttons." style="position:absolute;left:0;top:0;width:178px;height:386px;object-fit:cover;object-position:top;border-radius:21px">
+<div style="position:absolute;left:84px;top:8px;width:10px;height:10px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #1A1E25"></div>
+</div>
+</div>
+<div class="rise d1" style="position:absolute;left:580px;top:560px;width:450px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:8px 16px;border-radius:14px;background:rgba(242,181,68,.12);border:2px solid rgba(242,181,68,.55)">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F2B544" stroke-width="2.2" style="flex:none"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+<p style="margin:0;font-size:24px;line-height:1.25;color:#FFFFFF">Closed in the camera box at the gate: nobody can reach it.</p>
+</div>
+<div class="rise d2" style="position:absolute;left:1329px;top:138px;width:196px;height:404px">
+<div style="position:absolute;left:-4px;top:94px;width:5px;height:54px;border-radius:3px 0 0 3px;background:#3A4150"></div>
+<div style="position:absolute;right:-4px;top:126px;width:5px;height:38px;border-radius:0 3px 3px 0;background:#3A4150"></div>
+<div style="position:absolute;inset:0;box-sizing:border-box;border-radius:30px;background:#05070A;border:2px solid #4A5262;box-shadow:0 28px 56px rgba(0,0,0,.6),0 0 0 1px #1B2029"></div>
+<div style="position:absolute;left:9px;top:9px;width:178px;height:386px;border-radius:21px;overflow:hidden;background:#000;clip-path:inset(0 round 21px)">
+<img src="assets/how-it-works-2.jpg" alt="The Gate Monitor app on a phone, showing the same live camera picture: the car with the plate AA 2345 BC boxed in red, and on top the app’s controls: Gate, connected; Listen and Hold to talk; Open gate and Close now; and a card saying gate closed, with the recent plate AA 2345 BC rejected, not on the list." style="position:absolute;left:0;top:0;width:178px;height:386px;object-fit:cover;object-position:top;border-radius:21px">
+<div style="position:absolute;left:84px;top:8px;width:10px;height:10px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #1A1E25"></div>
+</div>
+</div>
+</div>
+<aside>The ResiPark phone is shown only so you can see its screen: in use it is closed inside the camera box at the gate, out of reach, and nobody touches it; everything a person needs is on the Gate Monitor. This is how the system works day to day, without the learning part. Three devices, and nothing needs the internet. The controller box sits next to the gate’s own controller: an ESP32 and a relay wired to the gate’s button input; the photo is the real installation. The camera box holds a phone running ResiPark, the gate app: it watches the entrance, reads the plate, checks it against the list and, if the car is allowed, sends a signed command over Bluetooth to the controller box. The screenshot is the real app. The Gate Monitor app runs on a phone or tablet with the people responsible for the gate; it connects to the camera phone over the site’s own network, Wi‑Fi or a LAN cable, encrypted, and shows the live picture, the gate state and the recent plates, with buttons to open or close, listen and talk back. Its screen shows the same moment as the ResiPark screenshot: the same live picture from the camera, with the Gate Monitor controls on top. The next slides show a car that is not on the list, and what control and monitoring can do.</aside>
+</section></div>
+<div class="frame" data-id="roadmap-control"><section id="roadmap-control" class="dark">
+<p class="eyebrow">The gate product · 1 of 2</p>
+<h2>Control and monitoring</h2>
+<div class="grid3">
+<div class="card rise"><h3>Gate Monitor app</h3><p class="body">See the gate camera live from a second phone, with plates and gate state.</p></div>
+<div class="card rise d1"><h3>Listen and talk</h3><p class="body">Hear the driver at the gate and answer with hold-to-talk.</p></div>
+<div class="card rise d2"><h3>Open by hand</h3><p class="body">Open or close from the gate phone or the monitor. Every opening is logged.</p></div>
+<div class="card rise d1"><h3>Gate state</h3><p class="body">Open, closed or partly open, from two reed switches at the ends of the travel.</p></div>
+<div class="card rise d2"><h3>Auto-close</h3><p class="body">Closes a set time after opening, only if the app opened it. A car still in view keeps it open.</p></div>
+<div class="card rise d3"><h3>Alerts</h3><p class="body">Gate held open, did not close, gate driver offline. A siren if the site wants one.</p></div>
+</div>
+<aside>What a site gets with ResiPark, the gate driver and the Gate Monitor. The monitor connects over the site’s own network, Wi‑Fi or wired LAN, and is paired with a QR code; everything between the phones is encrypted. Listening and talk-back mean a guard does not have to stand at the gate: a visitor who is not on the list can be spoken to and let in by hand. Auto-close only acts on openings made by the app; the gate’s own remote and buttons keep working as before, and the gate operator’s photocells still protect the closing gate. The gate state comes from two reed switches, one at each end of the door’s travel, so the app knows for sure only fully open and fully closed; anywhere between them it shows “partly open”. Whether the door is moving there, and which way, is only inferred from the last command, not measured.</aside>
+</section></div>
+<div class="frame" data-id="roadmap-ops"><section id="roadmap-ops" class="dark">
+<p class="eyebrow">The gate product · 2 of 2</p>
+<h2>One system, many ways to use it</h2>
+<div class="grid3">
+<div class="card rise"><h3>Residents’ parking</h3><p class="body">Only plates on the list open the gate. Workers and renters get access until a date.</p></div>
+<div class="card rise d1"><h3>Exit camera</h3><p class="body">A second phone at the exit with “every car allowed”: any car leaving opens the gate.</p></div>
+<div class="card rise d2"><h3>Remote guard</h3><p class="body">One guard watches, listens and talks from the monitor, and lets visitors in by hand.</p></div>
+<div class="card rise d1"><h3>Unattended gate</h3><p class="body">Auto-close and alerts look after the gate when nobody is watching.</p></div>
+<div class="card rise d2"><h3>Any gate operator</h3><p class="body">One relay for a single-button gate, two for separate open and close, a siren if wanted.</p></div>
+<div class="card rise d3"><h3>No internet on site</h3><p class="body">Plates read on the phone, gate over Bluetooth. Monitors over local Wi‑Fi or a LAN cable, which can also power the phone (PoE).</p></div>
+</div>
+<aside>The same pieces, set up differently for each site. A residents-only car park uses the access list, with end dates for workers and renters. An exit gate gets its own phone with “every car allowed”, so leaving needs no list at all. One guard can cover a gate, or several, from the monitor instead of sitting in a booth. A gate nobody watches relies on auto-close and alerts. The gate driver fits single-button gates with one relay, gates with separate open and close inputs with two, and can add a siren. And nothing needs the internet: recognition runs on the phone, the gate link is Bluetooth and the monitor uses the site’s own network: Wi‑Fi, or a LAN cable into the gate phone through a USB‑C Ethernet adapter. With PoE, that one cable can also power the phone, so the camera box needs no separate power supply.</aside>
+</section></div>
+<div class="frame" data-id="gplay"><section id="gplay" class="light">
+<p class="eyebrow">Published · Google Play</p>
+<h2>The public app: detection only, by design</h2>
+<div class="row" style="align-items:flex-start;gap:48px">
+<div class="rise" style="width:700px;flex:none;box-sizing:border-box;border-radius:24px;background:#FFFFFF;box-shadow:0 10px 30px rgba(14,26,43,.10);padding:28px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;gap:22px;align-items:center">
+<img src="assets/gplay-1.png" alt="The app icon: a map of Ukraine, a barrier arm and a plate reading 2345 inside green scan brackets." style="width:104px;height:104px;border-radius:24px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.15)">
+<div>
+<p style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:36px;font-weight:700;color:#0E1A2B;line-height:1.15">Car Plate Detector</p>
+<p style="margin:6px 0 0;font-size:24px;color:#16A34A;font-weight:600">Live on Google Play</p>
+</div>
+</div>
+<img src="assets/gplay-2.png" alt="The store feature graphic: Car Plate Detector, detects and reads number plates live, fully on your phone, next to a car with its plate AA 2345 BC in a green box labelled 96 percent." style="width:644px;height:314px;border-radius:16px;object-fit:cover;display:block">
+<div style="display:flex;gap:12px;flex-wrap:wrap">
+<p style="margin:0;font-size:24px;font-weight:600;color:#0E1A2B;background:#EEF2F6;border-radius:999px;padding:4px 16px">No data collected</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#0E1A2B;background:#EEF2F6;border-radius:999px;padding:4px 16px">No sign-in</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#0E1A2B;background:#EEF2F6;border-radius:999px;padding:4px 16px">Works offline</p>
+</div>
+</div>
+<div style="flex:1;display:flex;flex-direction:column;gap:24px">
+<div class="rise d1" style="display:flex;gap:24px">
+<div style="flex:1;box-sizing:border-box;border-radius:20px;background:#F0FDF4;border:2px solid #BBF7D0;padding:26px 28px;display:flex;flex-direction:column;gap:18px">
+<div><h3 style="font-size:30px;margin:0;color:#0E1A2B">In the Google Play app</h3><p style="margin:4px 0 0;font-size:24px;color:#4A5568">Anyone can install it</p></div>
+<div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><p class="body" style="margin:0;color:#1E293B">Live plate detection on the phone</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><p class="body" style="margin:0;color:#1E293B">Reads UA and EU plate numbers</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><p class="body" style="margin:0;color:#1E293B">Exposure on the plate, zoom, beep</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#16A34A"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><p class="body" style="margin:0;color:#1E293B">Fully offline, nothing stored</p></div>
+</div>
+<div style="flex:1;box-sizing:border-box;border-radius:20px;background:#F8FAFC;border:2px solid #E2E8F0;padding:26px 28px;display:flex;flex-direction:column;gap:18px">
+<div><h3 style="font-size:30px;margin:0;color:#0E1A2B">Only in the gate system</h3><p style="margin:4px 0 0;font-size:24px;color:#4A5568">Set up for each site</p></div>
+<div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#E5E7EB"/><rect x="7.5" y="11" width="9" height="7" rx="1.5" fill="#6B7280"/><path d="M9.5 11V9a2.5 2.5 0 015 0v2" fill="none" stroke="#6B7280" stroke-width="1.8"/></svg></div><p class="body" style="margin:0;color:#1E293B">Access list and opening the gate</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#E5E7EB"/><rect x="7.5" y="11" width="9" height="7" rx="1.5" fill="#6B7280"/><path d="M9.5 11V9a2.5 2.5 0 015 0v2" fill="none" stroke="#6B7280" stroke-width="1.8"/></svg></div><p class="body" style="margin:0;color:#1E293B">Gate Monitor: live view, listen, talk</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#E5E7EB"/><rect x="7.5" y="11" width="9" height="7" rx="1.5" fill="#6B7280"/><path d="M9.5 11V9a2.5 2.5 0 015 0v2" fill="none" stroke="#6B7280" stroke-width="1.8"/></svg></div><p class="body" style="margin:0;color:#1E293B">Event log and alerts</p></div><div style="display:flex;gap:14px;align-items:flex-start"><div><svg width="30" height="30" viewBox="0 0 24 24" style="flex:none;margin-top:3px"><circle cx="12" cy="12" r="11" fill="#E5E7EB"/><rect x="7.5" y="11" width="9" height="7" rx="1.5" fill="#6B7280"/><path d="M9.5 11V9a2.5 2.5 0 015 0v2" fill="none" stroke="#6B7280" stroke-width="1.8"/></svg></div><p class="body" style="margin:0;color:#1E293B">Photo collection and new models</p></div>
+</div>
+</div>
+<div class="rise d2" style="border-left:6px solid #F2B544;padding:4px 0 4px 20px">
+<p class="body" style="margin:0;color:#1E293B"><strong>Why:</strong> the public app keeps one simple promise, it collects nothing. Gate control, monitoring and learning come with the full system.</p>
+</div>
+</div>
+</div>
+<aside>This is the app anyone can install today: Car Plate Detector on Google Play. It is the same detection core as the gate system: it finds plates in the live camera view and reads the number, fully on the phone. On purpose it is only part of the system. Because of Play Store rules and its privacy promise, it has no internet permission, no sign-in, stores nothing and collects nothing, and its data-safety declaration says “no data collected”. Everything that needs a list, a gate, a network or data stays out of it: the access list and opening the gate, the Gate Monitor with live view, listening and talking back, the event log and alerts, and collecting photos and delivering new models. Those come with the full gate system, which is set up for each site.</aside>
+</section></div>
+<div class="frame" data-id="internal-divider"><section id="internal-divider" class="dark">
+<div style="position:absolute;left:128px;top:0;width:1664px;height:1080px;display:flex;flex-direction:column;justify-content:center;gap:40px">
+<p class="eyebrow" style="margin:0">Behind the scenes</p>
+<h2 style="margin:0;font-size:88px;line-height:1.05">How the recognition keeps improving</h2>
+<p style="margin:0;max-width:1300px;font-size:32px;line-height:1.45;color:#C9D4E2">Everything so far is what people install and use. What follows is the pipeline behind it that keeps retraining the model. Users never see it: they simply get a better model.</p>
+<div class="rise d1" style="display:flex;align-items:stretch;gap:28px;margin-top:16px">
+<div style="width:640px;box-sizing:border-box;border-radius:20px;background:#132136;border:2px solid #2E3A4D;padding:26px 30px">
+<p style="margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#22C55E">WHAT USERS GET · SLIDES 1–9</p>
+<p style="margin:10px 0 0;font-size:30px;line-height:1.35;color:#FFFFFF">The gate system and the Google Play app</p>
+</div>
+<div style="display:flex;align-items:center"><p style="margin:0;font-size:56px;line-height:1;color:#F2B544">→</p></div>
+<div style="width:820px;box-sizing:border-box;border-radius:20px;background:#132136;border:3px solid #F2B544;padding:25px 29px">
+<p style="margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544">THE LEARNING LOOP</p>
+<p style="margin:10px 0 0;font-size:30px;line-height:1.35;color:#FFFFFF">Collect photos · review · retrain · deliver new models</p>
+</div>
+</div>
+</div>
+<aside>A divider. The first nine slides are the part people see and use: the gate system with its two boxes and two apps, and the public app on Google Play. From here on it is the learning loop behind the scenes: the collection app, the server, the review app, training and delivering new models back to the phones. None of it is installed by users; it is how we keep the recognition improving behind the scenes.</aside>
+</section></div>
+<div class="frame" data-id="system-map"><section id="system-map" class="dark">
+<p class="eyebrow">How it keeps improving</p>
+<h2>The loop that keeps the camera learning</h2>
+<div style="position:relative;width:1664px;height:612px">
+<svg data-alt="decorative" viewBox="0 0 1664 612" style="position:absolute;left:0;top:0;width:1664px;height:612px">
+<defs><marker id="sm-arb" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="sm-ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs>
+<rect x="1" y="361" width="1662" height="250" rx="24" fill="#132136" stroke="#2E3A4D" stroke-width="2"/>
+<rect x="1" y="1" width="1662" height="318" rx="24" fill="#132136" stroke="#2E3A4D" stroke-width="2"/>
+<path d="M700 420 V340 H500 V298" fill="none" stroke="#60A5FA" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#sm-arb)"/>
+<path d="M1484 292 V340 H840 V416" fill="none" stroke="#F2B544" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#sm-ar)"/>
+</svg>
+<p style="position:absolute;left:32px;top:378px;margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544;white-space:nowrap">AT THE GATE</p>
+<div class="rise" style="position:absolute;left:32px;top:424px;width:432px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">Controller box</h3>
+<p class="body">Next to the gate controller: ESP32 and relays.</p>
+</div>
+<div class="rise" style="position:absolute;left:464px;top:456px;width:160px;text-align:center">
+<p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Bluetooth</p>
+<p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p>
+</div>
+<div class="rise d1" style="position:absolute;left:624px;top:424px;width:432px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;border:3px solid #F2B544;padding:17px 21px">
+<h3 style="font-size:30px;margin:0 0 6px">Camera box, outside</h3>
+<p class="body">A phone with ResiPark, closed in. Reads plates.</p>
+</div>
+<div class="rise d1" style="position:absolute;left:1056px;top:456px;width:160px;text-align:center">
+<p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Wi‑Fi / LAN</p>
+<p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p>
+</div>
+<div class="rise d2" style="position:absolute;left:1216px;top:424px;width:416px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">Monitor</h3>
+<p class="body">The guard’s phone or tablet with Gate Monitor.</p>
+</div>
+<p style="position:absolute;left:546px;top:324px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#FFFFFF;background:#1D4ED8;border-radius:999px;padding:2px 16px">Photos</p>
+<p style="position:absolute;left:1000px;top:324px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#0E1A2B;background:#F2B544;border-radius:999px;padding:2px 16px">New model</p>
+<p style="position:absolute;left:32px;top:21px;margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544;white-space:nowrap">LEARNING LOOP</p>
+<div class="fragment" style="position:absolute;left:32px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">1 · Collect</h3>
+<p class="body">A separate collection app captures views outside.</p>
+</div>
+<p style="position:absolute;left:312px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:360px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">2 · Server</h3>
+<p class="body">Photos upload to AWS S3, also straight from the camera box.</p>
+</div>
+<p style="position:absolute;left:640px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:688px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">3 · Review</h3>
+<p class="body">The review app: success with fixed plate boxes, or failed.</p>
+</div>
+<p style="position:absolute;left:968px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:1016px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">4 · Retrain</h3>
+<p class="body">Reviewed images train a new model.</p>
+</div>
+<p style="position:absolute;left:1296px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:1344px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">5 · Deliver</h3>
+<p class="body">A software update puts it on the phones.</p>
+</div>
+</div>
+<aside>This opens the learning part. At the top, the loop that keeps recognition improving; at the bottom, the devices at the gate from the previous part, which it feeds and updates. The devices on site: The camera box outside the gate holds a phone running ResiPark, closed in so nobody sees it; it reads the plates and decides. It talks to the controller box next to the gate controller over Bluetooth, with signed commands, and the controller box presses the gate’s button input through a relay. The guard’s phone or tablet runs Gate Monitor and connects to the camera phone over the site’s own network, Wi‑Fi or a LAN cable, with no internet needed. At the bottom, the learning loop that keeps recognition improving. A separate collection app on its own phone captures views outside and uploads them to the server, AWS S3. The camera box outside can also upload photos of the cars it sees straight to the server, without the collection app. In the review app, people mark each image as a success, correcting the boxes around the plates it found, or as failed. The reviewed images train a new model, and the new model goes back to the phones with a normal software update: the app is simply reinstalled with the new model inside. Click through the five steps; the next slides show each part in detail.</aside>
+</section></div>
+<div class="frame" data-id="step-collect"><section id="step-collect" class="dark">
+<p class="eyebrow">The learning loop · Step 1 of 5</p>
+<h2 style="max-width:960px">A collection app gathers real pictures</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-1" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-1" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mmb-1)" opacity="0.55"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mma-1)" opacity="0.55"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#0E1A2B">1<br><span style="font-weight:700">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">2<br><span style="font-weight:500">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">3<br><span style="font-weight:500">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">4<br><span style="font-weight:500">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">5<br><span style="font-weight:500">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:500;color:#8A9AB0;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px;display:flex;gap:64px;align-items:center">
+<div class="rise" style="flex:none;display:flex;justify-content:center;align-items:center;min-width:560px"><img src="assets/step-collect-1.png" alt="Collection app camera screen: a car with the plate AA 2345 BC, DETECTED at the top, with photo and burst buttons next to the red detecting dot." style="display:block;width:860px;height:484px;box-sizing:border-box;border:10px solid #05070A;border-radius:30px;object-fit:cover;box-shadow:0 28px 56px rgba(0,0,0,.55)"></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px"><div class="rise d1" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Automatic</h3><p class="body">Each time a plate is found, the frame is saved with the plate marked.</p></div><div class="rise d2" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Photo and burst</h3><p class="body">One tap saves the view, also when the model missed a plate. Burst takes 100 in a row.</p></div><div class="rise d3" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Only for people who agreed</h3><p class="body">Capture works only after sign-in. Otherwise it stays off.</p></div></div>
+</div>
+<aside>Step 1 of the loop. A separate collection app, on its own phone, is the gate app’s camera plus tools for training. Every time it finds a plate, it saves the frame with the plate marked. A person can also tap to save the current view, which matters most for plates the model missed, or take a burst of 100 photos. Capture only works for people who signed in and agreed to share.</aside>
+</section></div>
+<div class="frame" data-id="step-camera"><section id="step-camera" class="dark">
+<p class="eyebrow">The learning loop · Camera box</p>
+<h2 style="max-width:960px">The camera box adds pictures by itself</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-cam" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-cam" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="4" stroke-dasharray="7 6" marker-end="url(#mmb-cam)" opacity="1"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mma-cam)" opacity="0.55"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">1<br><span style="font-weight:500">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">2<br><span style="font-weight:500">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">3<br><span style="font-weight:500">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">4<br><span style="font-weight:500">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">5<br><span style="font-weight:500">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:700;color:#0E1A2B;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px;display:flex;gap:64px;align-items:center">
+<div class="rise" style="flex:none;display:flex;justify-content:center;align-items:center;min-width:560px"><div style="position:relative;width:272px;height:560px;flex:none">
+<div style="position:absolute;left:-4px;top:140px;width:5px;height:72px;border-radius:3px 0 0 3px;background:#3A4150"></div>
+<div style="position:absolute;right:-4px;top:190px;width:5px;height:50px;border-radius:0 3px 3px 0;background:#3A4150"></div>
+<div style="position:absolute;inset:0;box-sizing:border-box;border-radius:36px;background:#05070A;border:2px solid #4A5262;box-shadow:0 28px 56px rgba(0,0,0,.55)"></div>
+<div style="position:absolute;left:10px;top:10px;width:252px;height:540px;border-radius:26px;overflow:hidden;background:#000;clip-path:inset(0 round 26px)">
+<img src="assets/how-it-works-1.jpg" alt="The ResiPark screen in the camera box: the live picture of a car with its plate AA 2345 BC boxed and read." style="position:absolute;left:0;top:0;width:252px;height:540px;object-fit:cover;object-position:top;border-radius:26px">
+<div style="position:absolute;left:120px;top:10px;width:12px;height:12px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #1A1E25"></div>
+</div></div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px"><div class="rise d1" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Every car at the gate</h3><p class="body">Cars the camera box sees can be saved as training photos.</p></div><div class="rise d2" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Straight to the server</h3><p class="body">Photos go directly to step 2. No collection app needed.</p></div><div class="rise d3" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">The exact place it works</h3><p class="body">Same camera, angle and light as in daily use, so the model learns this gate.</p></div></div>
+</div>
+<aside>Next to the collection app there is a second source: the camera box itself. The phone with ResiPark, closed in the box at the gate, can save the cars it sees and upload them straight to the server, step 2, without the collection app. These pictures are the most valuable ones, because they come from the exact camera, angle and light the model works with every day.</aside>
+</section></div>
+<div class="frame" data-id="step-server"><section id="step-server" class="dark">
+<p class="eyebrow">The learning loop · Step 2 of 5</p>
+<h2 style="max-width:960px">Photos are stored on the server, AWS S3</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mmb-2)" opacity="1"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mma-2)" opacity="0.55"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">1<br><span style="font-weight:500">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#0E1A2B">2<br><span style="font-weight:700">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">3<br><span style="font-weight:500">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">4<br><span style="font-weight:500">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">5<br><span style="font-weight:500">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:500;color:#8A9AB0;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px;display:flex;gap:64px;align-items:center">
+<div class="rise" style="flex:none;display:flex;justify-content:center;align-items:center;min-width:560px"><div style="position:relative;width:272px;height:560px;flex:none">
+<div style="position:absolute;left:-4px;top:140px;width:5px;height:72px;border-radius:3px 0 0 3px;background:#3A4150"></div>
+<div style="position:absolute;right:-4px;top:190px;width:5px;height:50px;border-radius:0 3px 3px 0;background:#3A4150"></div>
+<div style="position:absolute;inset:0;box-sizing:border-box;border-radius:36px;background:#05070A;border:2px solid #4A5262;box-shadow:0 28px 56px rgba(0,0,0,.55)"></div>
+<div style="position:absolute;left:10px;top:10px;width:252px;height:540px;border-radius:26px;overflow:hidden;background:#000;clip-path:inset(0 round 26px)">
+<img src="assets/step-server-1.png" alt="Collection app Contribute data screen: frames waiting to upload, storage used, upload configuration with sign-in, mobile data off and daily auto-upload time 02:00, and an Upload collected data button." style="position:absolute;left:0;top:0;width:252px;height:540px;object-fit:cover;object-position:top;border-radius:26px">
+<div style="position:absolute;left:120px;top:10px;width:12px;height:12px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #1A1E25"></div>
+</div></div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px"><div class="rise d1" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Uploaded once a day</h3><p class="body">In the background at a set time, 02:00 here, and retried if it fails.</p></div><div class="rise d2" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Wi‑Fi by default</h3><p class="body">Mobile data is used only when it is turned on.</p></div><div class="rise d3" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">A folder per user and device</h3><p class="body">On AWS S3. Each upload arrives as a package to review.</p></div></div>
+</div>
+<aside>Step 2. Photos from the collection app and from the camera box land on the server, AWS S3. The phone keeps them until the daily upload time, 02:00 in this screenshot, then sends them in the background and retries if it fails. Wi‑Fi is the default; mobile data only if switched on. On S3 each user and device has its own folder, and every upload arrives as one package for the review step.</aside>
+</section></div>
+<div class="frame" data-id="step-review"><section id="step-review" class="dark">
+<p class="eyebrow">The learning loop · Step 3 of 5</p>
+<h2 style="max-width:960px">People check every picture</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-3" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mmb-3)" opacity="0.55"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mma-3)" opacity="0.55"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">1<br><span style="font-weight:500">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">2<br><span style="font-weight:500">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#0E1A2B">3<br><span style="font-weight:700">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">4<br><span style="font-weight:500">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">5<br><span style="font-weight:500">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:500;color:#8A9AB0;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px">
+<div style="position:absolute;left:0;top:0;display:flex;gap:24px"><div class="rise" style="width:336px;box-sizing:border-box;border-radius:18px;background:#1C2D47;overflow:hidden;border:2px solid #2E3A4D">
+<div style="position:relative;width:332px;height:221px"><img src="assets/review-plate.jpg" alt="A car front where the box marks only part of the plate, scored 0.47." style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block"><svg viewBox="440 251 720 480" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%"><rect x="626" y="530" width="150" height="86" fill="none" stroke="#EF4444" stroke-width="9"/><rect x="622" y="476" width="288" height="54" fill="#EF4444"/><text x="636" y="516" font-family="Roboto,Arial,sans-serif" font-size="40" font-weight="700" fill="#FFFFFF">plate 0.47</text></svg></div>
+<div style="padding:14px 18px 18px"><p style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:700;color:#FFFFFF">Part of the plate</p><p class="body" style="margin:2px 0 12px">Misses the number</p>
+<div style="display:flex;gap:10px"><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:#3B1D24;color:#FCA5A5;border:2px solid #EF4444">✕ Reject</span><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:transparent;color:#8A9AB0;border:2px solid #2E3A4D">✓ Approve</span></div></div></div><div class="rise d1" style="width:336px;box-sizing:border-box;border-radius:18px;background:#1C2D47;overflow:hidden;border:2px solid #2E3A4D">
+<div style="position:relative;width:332px;height:221px"><img src="assets/review-no-plate.jpg" alt="A car front with no plate on it." style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block"></div>
+<div style="padding:14px 18px 18px"><p style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:700;color:#FFFFFF">No plate</p><p class="body" style="margin:2px 0 12px">Nothing to learn from</p>
+<div style="display:flex;gap:10px"><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:#3B1D24;color:#FCA5A5;border:2px solid #EF4444">✕ Reject</span><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:transparent;color:#8A9AB0;border:2px solid #2E3A4D">✓ Approve</span></div></div></div><div class="rise d2" style="width:336px;box-sizing:border-box;border-radius:18px;background:#1C2D47;overflow:hidden;border:2px solid #22C55E">
+<div style="position:relative;width:332px;height:221px"><img src="assets/review-plate.jpg" alt="A car front with a tight box exactly on the plate AA 2345 BC, scored 0.96." style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;display:block"><svg viewBox="440 251 720 480" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;left:0;top:0;width:100%;height:100%"><rect x="622" y="527" width="356" height="92" fill="none" stroke="#4ADE80" stroke-width="9"/><rect x="618" y="473" width="288" height="54" fill="#4ADE80"/><text x="632" y="513" font-family="Roboto,Arial,sans-serif" font-size="40" font-weight="700" fill="#0E1A2B">plate 0.96</text></svg></div>
+<div style="padding:14px 18px 18px"><p style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:700;color:#FFFFFF">Tight on the plate</p><p class="body" style="margin:2px 0 12px">Exactly where the plate is</p>
+<div style="display:flex;gap:10px"><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:transparent;color:#8A9AB0;border:2px solid #2E3A4D">✕ Reject</span><span style="font-size:24px;font-weight:600;border-radius:999px;padding:2px 14px;background:#123524;color:#86EFAC;border:2px solid #22C55E">✓ Approve</span></div></div></div></div>
+<div style="position:absolute;left:1104px;top:0;width:560px;display:flex;flex-direction:column;gap:16px">
+<p style="margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544">REVIEW APP</p>
+<div class="rise d1" style="display:flex;gap:18px;align-items:center;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:18px 22px"><div style="flex:none;width:56px;height:56px;border-radius:14px;background:#132136;border:2px solid #2E3A4D;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#EEF2F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4 7-8" stroke="#4ADE80" stroke-width="2.4"/><path d="M15 9l6 6M21 9l-6 6" stroke="#F87171" stroke-width="2.2"/></svg></div><div><h3 style="font-size:30px;margin:0 0 2px">Accept or reject</h3><p class="body">Success or failed, one tap per photo.</p></div></div><div class="rise d2" style="display:flex;gap:18px;align-items:center;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:18px 22px"><div style="flex:none;width:56px;height:56px;border-radius:14px;background:#132136;border:2px solid #2E3A4D;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#EEF2F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10" rx="1" stroke-dasharray="2.5 2"/><path d="M14 13l7.5 3-3 1.2-1.2 3z" fill="#EEF2F6"/></svg></div><div><h3 style="font-size:30px;margin:0 0 2px">Fix the plate box</h3><p class="body">Move it onto the plate, or add a missing one.</p></div></div><div class="rise d3" style="display:flex;gap:18px;align-items:center;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:18px 22px"><div style="flex:none;width:56px;height:56px;border-radius:14px;background:#132136;border:2px solid #2E3A4D;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#EEF2F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="11" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="16" r="1.5" fill="#EEF2F6"/></svg></div><div><h3 style="font-size:30px;margin:0 0 2px">Approved reviewers only</h3><p class="body">Only approved people can sign in.</p></div></div>
+</div>
+<div class="rise d3" style="position:absolute;left:0;top:478px;width:1664px;box-sizing:border-box;border-left:6px solid #F2B544;padding:6px 0 6px 22px">
+<p class="body" style="margin:0;color:#EEF2F6">Every decision is saved with who made it and when, so a package can be paused and picked up later. <strong>Complete</strong> turns the accepted photos into a training set.</p>
+</div>
+</div>
+<aside>Step 3. In the review app a person goes through each package from the server. A photo is a success when the box around the plate is right, after fixing or adding it if needed; it is a failure when there is no plate or the box is wrong, and those photos are kept apart. Progress is saved, so a package can be paused and picked up later. Complete turns the accepted photos into a training set. Only approved reviewers can sign in. The three examples are illustrations of typical decisions: a box on only part of the plate and a frame with no plate are rejected; a tight box on the plate is approved. The white Mazda is the staged Unsplash photo by Janosch Jost used on the cover, with the Ukrainian plate added.</aside>
+</section></div>
+<div class="frame" data-id="step-retrain"><section id="step-retrain" class="dark">
+<p class="eyebrow">The learning loop · Step 4 of 5</p>
+<h2 style="max-width:960px">Reviewed pictures train a new model</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mmb-4)" opacity="0.55"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mma-4)" opacity="0.55"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">1<br><span style="font-weight:500">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">2<br><span style="font-weight:500">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">3<br><span style="font-weight:500">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#0E1A2B">4<br><span style="font-weight:700">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">5<br><span style="font-weight:500">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:500;color:#8A9AB0;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px;display:flex;gap:64px;align-items:center">
+<div class="rise" style="flex:none;display:flex;justify-content:center;align-items:center;min-width:560px"><img src="assets/step-retrain-1.png" alt="Training chart: precision, recall and the overall score rise quickly and level off near 0.95 to 0.98 over 150 rounds; the version used is from round 116." style="display:block;width:860px;height:406px;border-radius:20px;object-fit:contain;background:#F3F5F2"></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px"><div class="rise d1" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Build the dataset</h3><p class="body">Merge packages, remove repeats, split, check the boxes.</p></div><div class="rise d2" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Train</h3><p class="body">Today’s model: 150 rounds, best at round 116, score 97.6% (mAP50).</p></div><div class="rise d3" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">A person decides</h3><p class="body">Only a model that is better goes on to the phones.</p></div></div>
+</div>
+<aside>Step 4. The reviewed packages are downloaded and merged into one dataset: repeats removed, split into training and test parts, boxes checked. Then a new model is trained; the chart is the real run behind today’s model, 150 rounds with the best result at round 116 and an overall score of 97.6 percent. This is a manual step on purpose: a person decides whether the new model is better before it reaches any phone.</aside>
+</section></div>
+<div class="frame" data-id="step-deliver"><section id="step-deliver" class="dark">
+<p class="eyebrow">The learning loop · Step 5 of 5</p>
+<h2 style="max-width:960px">The new model goes back to the phones</h2>
+<div class="rise" style="position:absolute;left:1152px;top:104px;width:640px;height:214px"><svg data-alt="decorative" viewBox="0 0 640 214" style="position:absolute;left:0;top:0;width:640px;height:214px"><defs><marker id="mmb-5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="mma-5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs><rect x="1" y="1" width="638" height="212" rx="18" fill="#101C2E" stroke="#2E3A4D" stroke-width="2"/><path d="M127 56.0 H141" stroke="#4A5A72" stroke-width="3"/><path d="M251 56.0 H265" stroke="#4A5A72" stroke-width="3"/><path d="M375 56.0 H389" stroke="#4A5A72" stroke-width="3"/><path d="M499 56.0 H513" stroke="#4A5A72" stroke-width="3"/><path d="M184 150 V104" fill="none" stroke="#60A5FA" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#mmb-5)" opacity="0.55"/><path d="M568.0 100 V176.0 H386" fill="none" stroke="#F2B544" stroke-width="4" stroke-dasharray="7 6" marker-end="url(#mma-5)" opacity="1"/><rect x="20" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="144" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="268" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="392" y="16" width="104" height="80" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/><rect x="516" y="16" width="104" height="80" rx="12" fill="#F2B544" stroke="#F2B544" stroke-width="2"/><rect x="124" y="152" width="254" height="48" rx="12" fill="#1C2D47" stroke="#2E3A4D" stroke-width="2"/></svg><p style="position:absolute;left:20px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">1<br><span style="font-weight:500">Collect</span></p><p style="position:absolute;left:144px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">2<br><span style="font-weight:500">Server</span></p><p style="position:absolute;left:268px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">3<br><span style="font-weight:500">Review</span></p><p style="position:absolute;left:392px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#8A9AB0">4<br><span style="font-weight:500">Retrain</span></p><p style="position:absolute;left:516px;top:22px;width:104px;margin:0;text-align:center;font-size:24px;line-height:1.4;font-weight:700;color:#0E1A2B">5<br><span style="font-weight:700">Deliver</span></p><p style="position:absolute;left:124px;top:160px;width:254px;margin:0;text-align:center;font-size:24px;line-height:1.3;font-weight:500;color:#8A9AB0;white-space:nowrap">Camera box</p></div>
+<div style="position:absolute;left:128px;top:372px;width:1664px;height:580px;display:flex;gap:64px;align-items:center">
+<div class="rise" style="flex:none;display:flex;justify-content:center;align-items:center;min-width:560px"><div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:560px">
+<div style="width:520px;box-sizing:border-box;border-radius:16px;background:#1C2D47;border:2px solid #2E3A4D;padding:18px 24px"><h3 style="font-size:30px;margin:0 0 4px">New model</h3><p class="body">Made small for a phone, tested on real cars</p></div>
+<p style="margin:0;font-size:44px;line-height:1;color:#F2B544">↓</p>
+<div style="width:520px;box-sizing:border-box;border-radius:16px;background:#1C2D47;border:2px solid #2E3A4D;padding:18px 24px"><h3 style="font-size:30px;margin:0 0 4px">Software update</h3><p class="body">The app is reinstalled with the model inside</p></div>
+<p style="margin:0;font-size:44px;line-height:1;color:#F2B544">↓</p>
+<div style="width:520px;box-sizing:border-box;border-radius:16px;background:#1C2D47;border:3px solid #F2B544;padding:17px 23px"><h3 style="font-size:30px;margin:0 0 4px">Camera box</h3><p class="body">Reads plates better, and the loop starts again</p></div>
+</div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:20px"><div class="rise d1" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Gate phones</h3><p class="body">A normal software update puts the new model in ResiPark.</p></div><div class="rise d2" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Collection app first</h3><p class="body">It can download new models from the server and run them next to the built-in one.</p></div><div class="rise d3" style="box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 26px">
+<h3 style="font-size:30px;margin:0 0 6px">Better boxes, better data</h3><p class="body">The improved model marks new photos more precisely, so each round is faster.</p></div></div>
+</div>
+<aside>Step 5. The new model is made small enough for a phone and tried on real cars. It reaches the gate phones with a normal software update: ResiPark is simply reinstalled with the new model inside. The collection app can also download new models from the server and run them next to the built-in one, which is how a model is tested on real cars first. A better model marks new photos more precisely, so the next review round goes faster, and the loop starts again.</aside>
+</section></div>
+<div class="frame" data-id="beyond-plates"><section id="beyond-plates" class="dark">
+<p class="eyebrow">Beyond plates</p>
+<h2>The same loop can learn to see other things</h2>
+<div class="rise" style="display:flex;align-items:center;gap:16px;margin:0 0 40px">
+<p style="margin:0;font-size:24px;font-weight:600;color:#B7C3D3;background:#1C2D47;border-radius:999px;padding:6px 20px">1 Collect</p>
+<p style="margin:0;font-size:28px;color:#4A5A72">→</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#B7C3D3;background:#1C2D47;border-radius:999px;padding:6px 20px">2 Server</p>
+<p style="margin:0;font-size:28px;color:#4A5A72">→</p>
+<p style="margin:0;font-size:24px;font-weight:700;color:#0E1A2B;background:#F2B544;border-radius:999px;padding:6px 20px">3 Review: mark the new thing</p>
+<p style="margin:0;font-size:28px;color:#4A5A72">→</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#B7C3D3;background:#1C2D47;border-radius:999px;padding:6px 20px">4 Retrain</p>
+<p style="margin:0;font-size:28px;color:#4A5A72">→</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#B7C3D3;background:#1C2D47;border-radius:999px;padding:6px 20px">5 Deliver</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:24px">
+<div class="rise d1" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:26px 26px 24px;display:flex;flex-direction:column;gap:12px;height:256px">
+<h3 style="font-size:30px;margin:0">Containers and wagons</h3>
+<p class="body">Find each container, then read its ID code.</p>
+<p style="margin:auto 0 0;font-size:24px;color:#F2B544;font-weight:600">Mark: container, ID code</p>
+</div>
+<div class="rise d1" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:26px 26px 24px;display:flex;flex-direction:column;gap:12px;height:256px">
+<h3 style="font-size:30px;margin:0">Meters</h3>
+<p class="body">Find the meter, then read its digits.</p>
+<p style="margin:auto 0 0;font-size:24px;color:#F2B544;font-weight:600">Mark: meter, digits</p>
+</div>
+<div class="rise d2" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:26px 26px 24px;display:flex;flex-direction:column;gap:12px;height:256px">
+<h3 style="font-size:30px;margin:0">Site safety</h3>
+<p class="body">Find every person and check for a helmet and a vest.</p>
+<p style="margin:auto 0 0;font-size:24px;color:#F2B544;font-weight:600">Mark: person, helmet, vest</p>
+</div>
+<div class="rise d2" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:26px 26px 24px;display:flex;flex-direction:column;gap:12px;height:256px">
+<h3 style="font-size:30px;margin:0">Production lines</h3>
+<p class="body">Count bottles, cans and boxes separately, flag faulty ones.</p>
+<p style="margin:auto 0 0;font-size:24px;color:#F2B544;font-weight:600">Mark: each item type, defect</p>
+</div>
+</div>
+<div class="rise d3" style="margin-top:24px;box-sizing:border-box;border-radius:20px;background:#132136;border:2px solid #F2B544;padding:18px 28px;display:flex;align-items:center;gap:28px">
+<div style="flex:none;width:470px"><h3 style="font-size:30px;margin:0 0 4px">Several things at once</h3><p class="body">One model can find many kinds of objects in the same picture, each with its own box and count.</p></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<p style="margin:0;font-size:24px;font-weight:600;color:#EEF2F6;background:#1C2D47;border-radius:999px;padding:6px 18px">Person + helmet + vest</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#EEF2F6;background:#1C2D47;border-radius:999px;padding:6px 18px">Car + plate + driver</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#EEF2F6;background:#1C2D47;border-radius:999px;padding:6px 18px">Bottles · cans · boxes: counted apart</p>
+<p style="margin:0;font-size:24px;font-weight:600;color:#EEF2F6;background:#1C2D47;border-radius:999px;padding:6px 18px">Good item vs faulty item</p>
+</div>
+</div>
+<div class="rise d3" style="margin-top:22px;border-left:6px solid #F2B544;padding:6px 0 6px 22px">
+<p class="body" style="margin:0;color:#EEF2F6">Only the marking changes: the phones, server, review app and delivery stay the same.</p>
+</div>
+<aside>A new chapter: what else the same system can do. The learning loop is not specific to number plates. Anything a camera can see and a person can mark with a box can be taught the same way: collect photos, upload them to the server, mark the new thing in the review app, train a new model and deliver it to the phones. Examples: ID codes on shipping containers and rail wagons, the digits on gas, water and power meters, missing helmets or vests on a building site, items and defects on a production line. One model can also learn several kinds of things at once, each with its own box: a person, their helmet and their vest; a car, its plate and the driver; bottles, cans and boxes counted separately; good and faulty items. Only the marking changes; the apps, the server and the delivery are reused as they are, and recognition still runs on the phone with no internet.</aside>
+</section></div>
+<div class="frame" data-id="ideas"><section id="ideas" class="dark">
+<p class="eyebrow">Beyond the gate</p>
+<h2>Same core, other jobs</h2>
+<p class="lead" style="margin:-24px 0 28px">Reading plates elsewhere</p>
+<div class="grid4">
+<div class="card rise"><h3>Parking</h3><p class="body">Ticketless entry, pay by plate, free spaces</p></div>
+<div class="card rise d1"><h3>Fleet yards</h3><p class="body">Which truck left, when, and came back</p></div>
+<div class="card rise d1"><h3>Car wash and service</h3><p class="body">Greet returning customers by plate</p></div>
+<div class="card rise d2"><h3>Loading docks</h3><p class="body">Match arriving trucks to booked slots</p></div>
+</div>
+<p class="lead" style="margin:40px 0 28px">Retrained to read other things</p>
+<div class="grid4">
+<div class="card rise d2"><h3>Containers and wagons</h3><p class="body">Read ID codes at terminals</p></div>
+<div class="card rise d3"><h3>Meters</h3><p class="body">Read gas, water, power counters</p></div>
+<div class="card rise d3"><h3>Site safety</h3><p class="body">Spot missing helmets or vests</p></div>
+<div class="card rise d4"><h3>Production lines</h3><p class="body">Count items, flag defects</p></div>
+</div>
+<aside>The pipeline, collect, review, train, run on a phone, is not specific to plates. Anything a camera can see and a person can mark can be taught the same way.</aside>
+</section></div>
+<div class="frame" data-id="closing"><section id="closing" class="dark">
+<p class="eyebrow" style="margin-top:96px">Plate Detector · gate access</p>
+<h2 style="font-size:80px;line-height:1.05;max-width:1500px">A gate that reads plates, and keeps getting better</h2>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:8px">
+<div class="rise" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:28px 30px">
+<p style="margin:0 0 10px;font-size:24px;font-weight:700;letter-spacing:.08em;color:#22C55E">WORKS TODAY</p>
+<p style="margin:0;font-size:30px;line-height:1.35;color:#FFFFFF">A real garage door opens and closes by itself, with no internet.</p>
+</div>
+<div class="rise d1" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:2px solid #2E3A4D;padding:28px 30px">
+<p style="margin:0 0 10px;font-size:24px;font-weight:700;letter-spacing:.08em;color:#60A5FA">READY TO INSTALL</p>
+<p style="margin:0;font-size:30px;line-height:1.35;color:#FFFFFF">Camera box, controller box and Gate Monitor fit an ordinary gate.</p>
+</div>
+<div class="rise d2" style="box-sizing:border-box;border-radius:20px;background:#1C2D47;border:3px solid #F2B544;padding:27px 29px">
+<p style="margin:0 0 10px;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544">KEEPS LEARNING</p>
+<p style="margin:0;font-size:30px;line-height:1.35;color:#FFFFFF">Collect, review, retrain, deliver: each round reads better.</p>
+</div>
+</div>
+<p class="rise d3" style="margin:72px 0 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:64px;font-weight:700;color:#F2B544">Thank you. Questions?</p>
+<aside>To close, the three things to remember. It works today: a real garage door opens for a car on the list and closes again by itself, with recognition on the phone and no internet. It is ready to install: the camera box at the gate, the controller box next to the door motor and the Gate Monitor for whoever is in charge fit an ordinary gate. And it keeps learning: photos are collected, reviewed, used to retrain the model, and the better model goes back to the phones. Then open for questions.</aside>
+</section></div>
+</div>
+<div id="progress"></div>
+<div id="notes"></div>
+<div id="bar">
+<button id="prev" title="Previous (←)" aria-label="Previous slide">‹</button>
+<span id="count"></span>
+<button id="next" title="Next (→, Space)" aria-label="Next slide">›</button>
+<span class="t" id="stitle"></span>
+<span class="sp"></span>
+<button id="gridb" title="All slides (G)">▦ <span class="hide-s">All slides</span></button>
+<button id="notesb" title="Speaker notes (N)" class="hide-s">Notes</button>
+<button id="fsb" title="Full screen (F)">⛶</button>
+<a href="https://github.com/yuriysemen/plate-detector-android/blob/main/docs/gate-access-system.pdf" class="hide-s" title="Slides as PDF">PDF</a>
+<a href="https://github.com/yuriysemen/plate-detector-android" title="Source on GitHub" class="hide-s">GitHub</a>
+</div>
+<script>
+const frames=[...document.querySelectorAll('.frame')];
+const N=frames.length;let cur=0;
+const $=id=>document.getElementById(id);
+function fit(){
+  const st=$('stage'),k=Math.min(st.clientWidth/1920,st.clientHeight/1080)*0.98;
+  frames.forEach(f=>f.style.transform='translate(-50%,-50%) scale('+k+')');
+  if(document.body.classList.contains('grid')){const w=frames[0].clientWidth;frames.forEach(f=>f.style.setProperty('--k',w/1920));}
+}
+function show(i,push){
+  cur=Math.max(0,Math.min(N-1,i));
+  frames.forEach((f,j)=>{const on=j===cur;f.classList.toggle('on',on);
+    f.querySelectorAll('video').forEach(v=>{if(on&&!document.body.classList.contains('grid')){v.currentTime=0;v.play().catch(()=>{});}else v.pause();});});
+  const s=frames[cur].querySelector('section');
+  $('count').textContent=(cur+1)+' / '+N;
+  const h=s.querySelector('h1,h2');$('stitle').textContent=h?h.textContent:'';
+  const a=s.querySelector('aside');$('notes').textContent=a?a.textContent:'No notes for this slide.';
+  $('progress').style.width=((cur+1)/N*100)+'%';
+  const hash='#'+(cur+1);if(location.hash!==hash)history[push?'pushState':'replaceState'](null,'',hash);
+}
+function go(d){show(cur+d,true)}
+function fromHash(){const n=parseInt(location.hash.slice(1),10);show(isNaN(n)?0:n-1)}
+function grid(on){document.body.classList.toggle('grid',on);fit();show(cur);if(on)frames[cur].scrollIntoView({block:'center'});}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('gridb').onclick=()=>grid(!document.body.classList.contains('grid'));
+$('notesb').onclick=()=>document.body.classList.toggle('notes');
+$('fsb').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+frames.forEach((f,j)=>f.addEventListener('click',e=>{
+  if(document.body.classList.contains('grid')){cur=j;grid(false);history.pushState(null,'','#'+(j+1));return;}
+  if(e.target.closest('a,video,button'))return;
+  const r=f.getBoundingClientRect();go(e.clientX<r.left+r.width*0.3?-1:1);
+}));
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key;
+  if(document.body.classList.contains('grid')){if(k==='Escape'||k==='g'||k==='Enter')grid(false);return;}
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(k)){e.preventDefault();go(1)}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){e.preventDefault();go(-1)}
+  else if(k==='Home')show(0,true);else if(k==='End')show(N-1,true);
+  else if(k==='f')$('fsb').click();else if(k==='n')$('notesb').click();else if(k==='g')grid(true);
+});
+let tx=null;addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+addEventListener('touchend',e=>{if(tx===null||document.body.classList.contains('grid'))return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)go(dx<0?1:-1);tx=null});
+addEventListener('resize',fit);addEventListener('popstate',fromHash);
+fit();fromHash();
+</script>
+</body></html>

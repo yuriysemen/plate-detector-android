@@ -1,0 +1,52 @@
+{
+  "title": "Plate Detector \u2014 gate access system",
+  "order": [
+    "cover",
+    "drive-in",
+    "promise",
+    "wiring",
+    "inside-box",
+    "box",
+    "installed",
+    "how-it-works",
+    "roadmap-control",
+    "roadmap-ops",
+    "gplay",
+    "internal-divider",
+    "system-map",
+    "step-collect",
+    "step-camera",
+    "step-server",
+    "step-review",
+    "step-retrain",
+    "step-deliver",
+    "beyond-plates",
+    "ideas",
+    "closing"
+  ],
+  "sections": {
+    "s1": {
+      "description": "Demo: a real garage door opening and closing by itself.",
+      "start": "cover"
+    },
+    "s2": {
+      "description": "The physical part: how the controller box is wired, what is inside it, the two boxes and the real installation.",
+      "start": "wiring"
+    },
+    "s3": {
+      "description": "How it works without learning: the two boxes and the two apps, a car not on the list, control and monitoring, ways to use it.",
+      "start": "how-it-works"
+    },
+    "s4": {
+      "before": null,
+      "description": "Behind the scenes: the learning loop that collects photos, reviews them, retrains and delivers new models back to the phones.",
+      "start": "internal-divider"
+    },
+    "s5": {
+      "before": null,
+      "description": "Beyond plates: the same loop trained to see other things, and the closing slide.",
+      "seq": 0,
+      "start": "beyond-plates"
+    }
+  }
+}
