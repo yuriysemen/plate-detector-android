@@ -1,28 +1,39 @@
 # Plate Detector — gate access system (presentation)
 
-A 13-slide deck about the project: what already works, the four parts of the system
-(gate app, data collection, review, training), the roadmap to a gate product, the
-hardware box, and other uses of the same core.
+**Watch it online:** https://yuriysemen.github.io/plate-detector-android/presentation/
 
-Open `index.html` in a browser to see every slide in order. Slides are 1920×1080 and
-scale to the window. Speaker notes are in each slide's `<aside>` (hidden in the page).
+A 22-slide deck about the gate access system: a live demo at a real garage, the camera box
+and controller box, how the two apps work, the app on Google Play, and the learning loop
+behind the model (collect, server, review, retrain, deliver).
+
+The same deck is also in [`../gate-access-system.pdf`](../gate-access-system.pdf) and
+[`../gate-access-system.pptx`](../gate-access-system.pptx).
+
+## Using the page
+
+- **← / →**, Space, or click the right / left part of a slide: next / previous slide.
+- **G**: all slides as a grid; click one to open it. **N**: speaker notes. **F**: full screen.
+- Each slide has its own link: `…/presentation/#5` opens slide 5.
+- On a phone, swipe left or right.
+
+Slides are 1920×1080 and scale to the window. Speaker notes are in each slide's `<aside>`.
 
 ## Files
 
-- `index.html` — all slides on one page, ready to open locally.
-- `slides/*.html` — one `<section>` per slide (source), in the order listed in `deck.json`.
-- `deck.css` — shared styles. Fonts: Space Grotesk and Inter, loaded from Google Fonts.
-- `assets/` — photos used by the cover, "Already built and working" and the review slide.
+- `index.html`: the whole deck on one page, served by GitHub Pages from `docs/`.
+  It also opens locally (the demo video autoplays muted).
+- `slides/*.html`: one `<section>` per slide (source), in the order listed in `deck.json`.
+- `deck.css`: shared styles. Fonts: Space Grotesk and Inter, loaded from Google Fonts.
+- `assets/`: photos, screenshots and the demo video used by the slides.
 
-The editable original is a Claude Slides artifact; this folder is a copy of it.
+The editable original is a Claude Slides artifact; this folder is a copy of it. After
+changing the deck, export it again here and to the PDF / PowerPoint files so all three match.
 
 ## Photo credits
 
 - White Mazda 3, front view: photo by Janosch Jost on Unsplash (Unsplash License).
   Staged for the deck: the Ukrainian number plate was added; `review-no-plate.jpg` is
   the original photo without it.
-- Car with a "CAFÉ SỮA ĐÁ" sticker (`review-sticker.jpg`): Pexels photo no. 28425837
-  (Pexels License).
 
-The detection boxes, scores and app overlays on the photos are illustrations, not
+The detection boxes, scores and app overlays on the stock photos are illustrations, not
 real model output.

@@ -127,3 +127,29 @@ p{font-size:24px;line-height:1.5;margin:0}
 .tool .badge svg{width:32px;height:32px}
 .tool p{font-size:24px;font-weight:600;color:#0E1A2B}
 .tshot.r32{aspect-ratio:3/2}
+.phone{display:block;width:463px;height:600px;box-sizing:border-box;border:10px solid #0E1A2B;border-radius:40px;object-fit:contain;background:#0E1A2B;box-shadow:0 12px 32px rgba(14,26,43,.18)}
+.plabel{font-size:24px;font-weight:600;color:#4A5568;margin:0 0 12px}
+.quiet{font-size:22px;line-height:1.4;color:#6B7280;margin:8px 0 0;padding-top:18px;border-top:1px solid #E5E7EB}
+.wideshot{display:block;width:1000px;height:430px;box-sizing:border-box;border:10px solid #0E1A2B;border-radius:36px;object-fit:contain;background:#0E1A2B;box-shadow:0 12px 32px rgba(14,26,43,.18)}
+.nf{display:flex;flex-direction:column;gap:26px}
+.nf .fact .big{font-size:30px}
+.ncards{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:28px}
+.ncards .card h3{font-size:30px;margin:0 0 8px}
+.ncard-icon{display:flex;gap:24px;align-items:center}
+.appicon{width:104px;height:104px;flex:none;border-radius:24px;object-fit:cover}
+#review .rcards{gap:24px}
+#review .rc .ttext{padding:20px 22px 24px}
+#review .rc .ft{font-size:29px}
+#review .rc .fd{font-size:22px;margin:4px 0 18px}
+#review .rc .tb{font-size:20px;padding:7px 14px}
+#review .rlead{font-size:28px;line-height:1.45;color:#4A5568;margin:48px 0 0}
+#review .tools{margin-top:44px}
+#review .tool .badge{width:68px;height:68px;border-radius:16px}
+#review .tool .badge svg{width:40px;height:40px}
+#review .tool p{font-size:27px}
+#review .tlabel{font-size:24px}
+#review .rc{display:flex;flex-direction:column}
+#review .rc .ttext{flex:1;display:flex;flex-direction:column}
+#review .rc .tbtns{margin-top:auto}
+#review .rlead{margin-top:60px}
+#review .tools{margin-top:52px}

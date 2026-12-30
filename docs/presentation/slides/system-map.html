@@ -1,0 +1,62 @@
+<section id="system-map" class="dark">
+<p class="eyebrow">How it keeps improving</p>
+<h2>The loop that keeps the camera learning</h2>
+<div style="position:relative;width:1664px;height:612px">
+<svg data-alt="decorative" viewBox="0 0 1664 612" style="position:absolute;left:0;top:0;width:1664px;height:612px">
+<defs><marker id="sm-arb" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#60A5FA"/></marker><marker id="sm-ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#F2B544"/></marker></defs>
+<rect x="1" y="361" width="1662" height="250" rx="24" fill="#132136" stroke="#2E3A4D" stroke-width="2"/>
+<rect x="1" y="1" width="1662" height="318" rx="24" fill="#132136" stroke="#2E3A4D" stroke-width="2"/>
+<path d="M700 420 V340 H500 V298" fill="none" stroke="#60A5FA" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#sm-arb)"/>
+<path d="M1484 292 V340 H840 V416" fill="none" stroke="#F2B544" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#sm-ar)"/>
+</svg>
+<p style="position:absolute;left:32px;top:378px;margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544;white-space:nowrap">AT THE GATE</p>
+<div class="rise" style="position:absolute;left:32px;top:424px;width:432px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">Controller box</h3>
+<p class="body">Next to the gate controller: ESP32 and relays.</p>
+</div>
+<div class="rise" style="position:absolute;left:464px;top:456px;width:160px;text-align:center">
+<p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Bluetooth</p>
+<p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p>
+</div>
+<div class="rise d1" style="position:absolute;left:624px;top:424px;width:432px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;border:3px solid #F2B544;padding:17px 21px">
+<h3 style="font-size:30px;margin:0 0 6px">Camera box, outside</h3>
+<p class="body">A phone with ResiPark, closed in. Reads plates.</p>
+</div>
+<div class="rise d1" style="position:absolute;left:1056px;top:456px;width:160px;text-align:center">
+<p style="font-size:24px;font-weight:600;color:#B7C3D3;margin:0;white-space:nowrap">Wi‑Fi / LAN</p>
+<p style="font-size:44px;line-height:1;color:#F2B544;margin:4px 0 0">⇄</p>
+</div>
+<div class="rise d2" style="position:absolute;left:1216px;top:424px;width:416px;height:160px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">Monitor</h3>
+<p class="body">The guard’s phone or tablet with Gate Monitor.</p>
+</div>
+<p style="position:absolute;left:546px;top:324px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#FFFFFF;background:#1D4ED8;border-radius:999px;padding:2px 16px">Photos</p>
+<p style="position:absolute;left:1000px;top:324px;margin:0;white-space:nowrap;font-size:24px;font-weight:700;color:#0E1A2B;background:#F2B544;border-radius:999px;padding:2px 16px">New model</p>
+<p style="position:absolute;left:32px;top:21px;margin:0;font-size:24px;font-weight:700;letter-spacing:.08em;color:#F2B544;white-space:nowrap">LEARNING LOOP</p>
+<div class="fragment" style="position:absolute;left:32px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">1 · Collect</h3>
+<p class="body">A separate collection app captures views outside.</p>
+</div>
+<p style="position:absolute;left:312px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:360px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">2 · Server</h3>
+<p class="body">Photos upload to AWS S3, also straight from the camera box.</p>
+</div>
+<p style="position:absolute;left:640px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:688px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">3 · Review</h3>
+<p class="body">The review app: success with fixed plate boxes, or failed.</p>
+</div>
+<p style="position:absolute;left:968px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:1016px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">4 · Retrain</h3>
+<p class="body">Reviewed images train a new model.</p>
+</div>
+<p style="position:absolute;left:1296px;top:149px;width:48px;margin:0;text-align:center;font-size:40px;line-height:1;color:#F2B544">→</p>
+<div class="fragment" style="position:absolute;left:1344px;top:65px;width:280px;height:226px;box-sizing:border-box;border-radius:16px;background:#1C2D47;padding:20px 24px">
+<h3 style="font-size:30px;margin:0 0 6px">5 · Deliver</h3>
+<p class="body">A software update puts it on the phones.</p>
+</div>
+</div>
+<aside>This opens the learning part. At the top, the loop that keeps recognition improving; at the bottom, the devices at the gate from the previous part, which it feeds and updates. The devices on site: The camera box outside the gate holds a phone running ResiPark, closed in so nobody sees it; it reads the plates and decides. It talks to the controller box next to the gate controller over Bluetooth, with signed commands, and the controller box presses the gate’s button input through a relay. The guard’s phone or tablet runs Gate Monitor and connects to the camera phone over the site’s own network, Wi‑Fi or a LAN cable, with no internet needed. At the bottom, the learning loop that keeps recognition improving. A separate collection app on its own phone captures views outside and uploads them to the server, AWS S3. The camera box outside can also upload photos of the cars it sees straight to the server, without the collection app. In the review app, people mark each image as a success, correcting the boxes around the plates it found, or as failed. The reviewed images train a new model, and the new model goes back to the phones with a normal software update: the app is simply reinstalled with the new model inside. Click through the five steps; the next slides show each part in detail.</aside>
+</section>

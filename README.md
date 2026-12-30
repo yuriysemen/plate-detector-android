@@ -13,6 +13,12 @@ The data side is a **multi-user platform**: many collectors upload from their ow
 curators review, and a small number of administrators own the resulting dataset (see
 [Who does what](#who-does-what)).
 
+## Presentation: gate access system
+
+[![The gate that knows your guests: slides about the gate access system](docs/deck-cover.png)](https://yuriysemen.github.io/plate-detector-android/presentation/)
+
+**[Watch the slides online](https://yuriysemen.github.io/plate-detector-android/presentation/)** · [PDF](docs/gate-access-system.pdf) · [PowerPoint](docs/gate-access-system.pptx)
+
 <!-- Add here: a short demo GIF/video of the end-user app and the reviewing app. -->
 
 ## How the pieces fit
